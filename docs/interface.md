@@ -38,7 +38,7 @@ memory = MemorySystem.open("./memory.db", identity="bot-1",
 | `recall(text, ...)` | ranked memories, no floor, no reranker |
 | `ingest(turns, source="", episode=None, seq_start=None, seqs=None)` | capture user turns now; returns `Captured`. With `source` and `seq_start` a resent transcript captures each turn once (identity is the turn's words, not its position); `seqs` gives identities computed with `aimemory.capture.turn_seqs` over a whole transcript when passing only part of it |
 | `ingest_async(...)` | the same on the write queue; `False` if the queue stayed full for `write_timeout` (logged) |
-| `remember(text, kind="fact", key=None, attribution="user", ...)` | a code-written fact; `key` supersedes |
+| `remember(text, kind="fact", key=None, attribution="user", observed_at=None, ...)` | a code-written fact; `key` supersedes. `observed_at` (epoch seconds, default now) is when it was said: the block shows that time, and a keyed value observed before the live one is kept as history instead of replacing it |
 | `observe(kind, subject=None, data=None, seq=None, source="")` | an event; idempotent on `(source, seq)` |
 | `produce(producer, event)` | run a `RuleProducer` |
 | `record_tool(episode, call_id, name, arguments, result, is_error=None)` | as `conv.tool_result` |

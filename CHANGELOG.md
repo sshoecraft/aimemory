@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.17.0 — observed time
+
+Lines written by code can carry the time they were said, not the time they
+were written: an app backfilling old chat stamped every line with the day
+of the backfill, and a live line got the wall clock instead of the time on
+the packet it came from.
+
+Added:
+
+- `remember(..., observed_at=)` (epoch seconds; default now), through
+  `Store.add`. A new row is created, first seen and valid from that time.
+  Time order holds whatever order the writes arrive in:
+  - restating a line never moves its last-seen time backwards, and a
+    restatement observed earlier than the row moves its first-seen time
+    back to it;
+  - a keyed (or subject/predicate) value observed before the live value
+    under the same key is stored as history -- superseded by the live row,
+    valid until it, never shown -- instead of replacing it. Backfilling old
+    values after newer ones used to be the only order a backfill could not
+    survive.
+
 ## 0.16.0 — learning from use
 
 Opens the public repository. Memories become the user's own words, and which

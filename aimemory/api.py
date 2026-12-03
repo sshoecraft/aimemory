@@ -282,8 +282,14 @@ class MemorySystem:
     def remember(self, text, kind="fact", key=None, expansion="", source="",
                  attribution="user", subject=None, predicate=None, object=None,
                  valid_from=None, valid_to=None, event_id=None, position=None,
-                 project=None):
+                 project=None, observed_at=None):
         """Store a fact this code already knows to be true.
+
+        `observed_at` (epoch seconds, default now) is when it was said or
+        observed, for code writing it later: a backfill of old chat, a line
+        carrying its packet's time. It is the time the block shows. Writes may
+        arrive in any order; a keyed value observed before the live one is
+        kept as history and never replaces it (`Store.add`).
 
         The code-written path: the caller is the authority. `attribution` must
         be one of `aimemory.ATTRIBUTIONS`; anything else raises rather than
@@ -307,7 +313,7 @@ class MemorySystem:
             subject_type=subject_type, subject_key=subject_key,
             predicate=predicate, object_type=object_type, object_key=object_key,
             valid_from=valid_from, valid_to=valid_to, event_id=event_id,
-            position=position)
+            position=position, observed_at=observed_at)
         return Written(memory_id, superseded)
 
     def observe(self, kind, subject=None, data=None, seq=None, source="",

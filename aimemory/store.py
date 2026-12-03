@@ -693,12 +693,22 @@ class Store:
             scope="user", project="", source="", expansion="",
             subject_type=None, subject_key=None, predicate=None,
             object_type=None, object_key=None,
-            valid_from=None, valid_to=None, event_id=None, position=None):
+            valid_from=None, valid_to=None, event_id=None, position=None,
+            observed_at=None):
         """Insert a memory, superseding any live memory with the same key.
 
         Returns (id, superseded_id). Re-stating an identical key/text does not
         create a new row -- it strengthens the existing one, which is what makes
         seen_count meaningful.
+
+        `observed_at` (epoch seconds, default now) is when the text was said
+        or observed, for a caller writing it later -- a backfill, a packet
+        with its own time. Writes may arrive out of time order, so time order
+        is kept whatever the arrival order: a restatement never moves
+        `last_seen_at` backwards and moves `created_at` back to an earlier
+        observation; a keyed (or subject/predicate) value observed before the
+        live one under the same key is stored as history -- superseded by the
+        live row, valid until it, never shown -- rather than replacing it.
 
         The lookup and every write it leads to -- the row, the supersession,
         the evidence links, the vector -- are one BEGIN IMMEDIATE transaction
@@ -734,7 +744,8 @@ class Store:
                     # that held the same words -- unkeyed or under another key
                     # -- and the write's own key was lost.
                     existing = self.db.execute(
-                        "SELECT id, text, seen_count, contradictions FROM memories "
+                        "SELECT id, text, seen_count, contradictions, created_at, "
+                        "last_seen_at FROM memories "
                         "WHERE user_id=? AND key=? AND status='live'",
                         (user_id, key),
                     ).fetchone()
@@ -743,7 +754,8 @@ class Store:
                     # and predicate and no key at all.
                     if subject_type and predicate:
                         existing = self.db.execute(
-                            "SELECT id, text, seen_count, contradictions FROM memories "
+                            "SELECT id, text, seen_count, contradictions, created_at, "
+                        "last_seen_at FROM memories "
                             "WHERE user_id=? AND subject_type=? AND subject_key=? "
                             "AND predicate=? AND status='live'",
                             (user_id, subject_type, subject_key, predicate),
@@ -754,28 +766,35 @@ class Store:
                         # would eventually merge a correction with the value it
                         # corrects.
                         existing = self.db.execute(
-                            "SELECT id, text, seen_count, contradictions FROM memories "
+                            "SELECT id, text, seen_count, contradictions, created_at, "
+                        "last_seen_at FROM memories "
                             "WHERE user_id=? AND text_key=? AND status='live'",
                             (user_id, text_key),
                         ).fetchone()
 
-                now = time.time()
+                now = float(observed_at) if observed_at is not None else time.time()
                 if existing is not None and textutil.normalize(existing["text"]) == text_key:
                     # Read under the write lock, so concurrent restatements
                     # each count: none reads a seen_count another is replacing.
                     seen = existing["seen_count"] + 1
                     self.db.execute(
-                        "UPDATE memories SET seen_count=?, last_seen_at=?, confidence=? "
-                        "WHERE id=?",
-                        (seen, now, fold_confidence(seen, existing["contradictions"]),
-                         existing["id"]),
+                        "UPDATE memories SET seen_count=?, last_seen_at=?, created_at=?, "
+                        "confidence=? WHERE id=?",
+                        (seen, max(existing["last_seen_at"], now),
+                         min(existing["created_at"], now),
+                         fold_confidence(seen, existing["contradictions"]), existing["id"]),
                     )
                     if event_id is not None:
                         self.link_evidence(existing["id"], event_id, "supports")
                     return existing["id"], None
 
+                # A value observed before the live one under the same key is
+                # an older value arriving late (a backfill), not a change: it
+                # goes in as history behind the live row.
+                older = existing is not None and now < existing["last_seen_at"]
+
                 if vector is not None or not self.embedder.available:
-                    superseded = existing["id"] if existing is not None else None
+                    superseded = existing["id"] if existing is not None and not older else None
                     if superseded is not None:
                         # Invalidate, never delete: close the old row's validity
                         # window and chain it forward (superseded_by, below).
@@ -793,17 +812,30 @@ class Store:
                         "text, text_key, expansion, confidence, "
                         "seen_count, created_at, last_seen_at, status, valid_from, valid_to, "
                         "map_id, x, y, z, source) "
-                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,'live',?,?,?,?,?,?,?)",
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?)",
                         (user_id, project, scope, kind, attribution, key,
                          subject_type, subject_key, predicate, object_type, object_key,
                          text, text_key, expansion,
                          fold_confidence(1, 0), now, now,
+                         # History is never live, not even for the moment
+                         # between insert and update: a key may have only one
+                         # live row.
+                         "superseded" if older else "live",
                          valid_from if valid_from is not None else now, valid_to,
                          *((list(position) + [None] * 4)[:4] if position
                            else (None, None, None, None)),
                          source),
                     )
                     new_id = cursor.lastrowid
+                    if older:
+                        # Superseded by the live row from when that row's value
+                        # was first observed -- or from this observation, when
+                        # the live row was already being said before it.
+                        until = max(existing["created_at"], now)
+                        self.db.execute(
+                            "UPDATE memories SET superseded_by=?, superseded_at=?, "
+                            "valid_to=COALESCE(valid_to, ?) WHERE id=?",
+                            (existing["id"], until, until, new_id))
                     if superseded is not None:
                         self.db.execute("UPDATE memories SET superseded_by=? WHERE id=?",
                                         (new_id, superseded))

@@ -39,7 +39,15 @@ that has a current value: `ticket:<id>`, `oncall`, `owner:<service>`.
 
 **Write the text without relative times.** "(35 s ago)" makes the same line a
 new row every time it is written, and freezes a wrong age into the row. Each row
-already carries when it was written; the block shows it to the minute.
+carries when it was said; the block shows it to the minute.
+
+**Pass the time it was said when you write later.** By default a row is
+stamped when `remember` runs. A backfill of old chat, or a line whose packet
+has its own time, passes `observed_at=` (epoch seconds) so the row carries the
+time it was actually said. Order of arrival does not matter: restating a line
+never moves its time backwards, and a keyed value observed before the current
+one goes in as history rather than replacing it, so a backfill can run after
+live traffic has already written newer values.
 
 **Restating is free.** Writing a line identical to a live row (case and spacing
 ignored) does not add a row; it bumps the row's `seen_count` and `last_seen_at`.
