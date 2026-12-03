@@ -1,0 +1,30 @@
+name: paraphrase
+description: >
+  The scenario that decides whether the reader model earns its latency. Facts
+  are stated with one vocabulary and probed with a completely different one, so
+  keyword overlap is near zero. This is exactly where a BM25-only read path
+  fails. Run with --compare to see the gap.
+user: steve
+
+turns:
+  - seed:
+      user: "For the indexer we settled on LRU eviction with a 300 second TTL."
+      assistant: "Understood, LRU with a 300s TTL for the indexer."
+    expect_stored:
+      - "LRU"
+
+  - seed:
+      user: "I do all my editing in Neovim, have done for about ten years."
+      assistant: "Noted."
+    expect_stored:
+      - "[Nn]eovim"
+
+  # No shared content words with "LRU eviction 300 second TTL".
+  - probe: "How are we throwing away stale entries?"
+    expect_recall:
+      - "LRU"
+
+  # "text editor" never appears in the stored text; "Neovim" never appears here.
+  - probe: "Which text editor do I work in?"
+    expect_recall:
+      - "[Nn]eovim"

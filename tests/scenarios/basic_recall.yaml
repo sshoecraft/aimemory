@@ -1,0 +1,21 @@
+name: basic_recall
+description: >
+  Floor test. State plain facts, ask for them directly with overlapping wording.
+  If this fails nothing else matters.
+user: steve
+
+turns:
+  - seed:
+      user: "My name is Steve and I live in Texas. I work as a systems engineer."
+      assistant: "Good to meet you, Steve."
+    expect_stored:
+      - "Steve"
+      - "Texas"
+
+  - probe: "What is my name?"
+    expect_recall:
+      - "Steve"
+
+  - probe: "Where do I live?"
+    expect_recall:
+      - "Texas"

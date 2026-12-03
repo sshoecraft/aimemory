@@ -1,0 +1,184 @@
+# Changelog
+
+## 0.16.0 — learning from use
+
+Opens the public repository. Memories become the user's own words, and which
+injected memories the model's replies actually use trains a reranker that
+decides which candidates make the cut. Measured, that reranker is a better
+general ranking (+7 to +9 points of block recall on LoCoMo), not learning
+from a deployment's own use: one trained on other conversations does as well
+(docs/bench.md). The 0.15 line (a private tree) is the base; the version
+continues from it so hosts that have 0.15 installed see an upgrade.
+
+Changed, and why:
+
+- **No model calls of aimemory's own.** The LLM writer and reader are gone
+  (`writer.py`, `reader.py`, `llm.py`, `LLMProducer`, every writer/reader
+  endpoint setting). Extraction requests to the app's model polluted its cache,
+  and only very large writers produced usable memories.
+- **Memories are the user's words, verbatim.** Every user turn goes to the
+  event log; memories are chunks of it (or extractor-kept spans). Secrets are
+  refused by code. Captured lines render with the date they were said.
+  Supersession now happens only where code supplies a key.
+- **Relevance floor 0.56 -> 0.51**, measured on verbatim memories
+  (`tools/harness.py --measure`): without write-time expansion the relevant and
+  irrelevant bands overlap. Two hard paraphrase probes in the scenario suite
+  now miss.
+- **Repeated text is stored once and never re-injected.** A live run with an
+  app that sends a generated page each turn stored one instruction line 119
+  times in four and a half hours, and six of the eight memories in its block
+  were text the page already held. Now: a long message is split at its own
+  lines, not a running character count, so an unchanged line is the
+  same text and is counted again (`seen_count`, `last_seen_at`) instead of
+  stored again; the match is an indexed `text_key` column (backfilled on open)
+  instead of a scan; recall drops any memory the request already carries
+  (`present`); every line, captured or written with `remember`, shows when it
+  was last said to the minute, oldest first, where a date alone (and on
+  captured lines only) stamped a whole day's lines the same.
+- **docs/embedding.md**: building the library into an app that writes its own
+  prompts -- what to write and never write, keys for facts that change,
+  searching with a specific cue and `present`, outcomes, one identity per agent
+  plus a shared one.
+- **Attribution is enforced.** `remember()` refuses labels outside
+  `ATTRIBUTIONS`; every non-user row is marked when rendered; MCP writes are
+  attributed `agent`.
+- **No local model runtime in the plain install.** `llama-cpp-python` is the
+  `[gguf]` extra and `mlx-lm` the `[mlx]` extra (it had installed itself on
+  Apple Silicon): running a model is something a person configures, and its
+  runtime comes with that choice.
+- **Python 3.11+** (stdlib `tomllib`; 3.9 and 3.10 are past end of life).
+
+Added:
+
+- Episodes and the injection record (`requests`, `injections`, `outcomes`);
+  `conversation()` with `begin`/`end`/`tool_result`/`outcome`/`send`;
+  `record_tool`, `outcome`, `OutcomeRules`.
+- The learning loop (docs/architecture.md, "Learning"), replacing a counting
+  stage and learned scorer that an audit measured harmful: one failure
+  dropped every new memory in its episode, the scorer learned task
+  difficulty rather than usefulness, 15-20% of its suspect flags were wrong
+  and never cleared, and the read path rescanned all outcome history after
+  every outcome (18 s at 40k outcomes).
+  - `reply(request_id, text, present, tool_args)`: the reply is read on the
+    write queue for which injected memories it used (`used.py`) and
+    discarded; only labels are kept. The proxy and `Conversation.end` call
+    it. `feedback(request_id, used, unused)`: the app's own labels, which win.
+  - `impressions` (what each request chose from, with its feature row as
+    served), `labels`, `memory_stats` (decayed counters kept by increment,
+    never recomputed), `learn_state` (`ledger.py`).
+  - The reranker (`rerank.py`): linear over `features.py`, trained pairwise
+    within requests with rendered position absorbed in training, a strong L2
+    prior, one model per database by default (`rerank_scope`), promoted only
+    when it beats similarity order on held-out requests by a request-level
+    sign test, rolled back with `rollback_model`. It reorders the top 40 of
+    similarity order and drops nothing; exploration (10%) and hold-back (2%)
+    are logged with their propensities.
+  - Measured on LoCoMo (docs/bench.md, `tools/criterion.sh`): held-out
+    block recall over similarity order +9.4 points with reply-read labels
+    and +7.1 with a position-biased click model (5 seeds, 95% lower bounds
+    +8.5 and +6.2); off-topic injection unchanged; models carried to
+    LongMemEval stay within 0.31 points of similarity order or above it.
+    The gain does not come from a deployment's own traffic: a reranker
+    trained only on other conversations gains as much, and the per-memory
+    usage counts cost 0.8-1.0 points (`tools/control.sh`). With a real
+    model (Gemma 4 31B), answers' token F1 is 0.7 without memory, 38.3 with
+    the block, 54.1 with exactly the evidence, and the detector's precision
+    on its replies is 0.70 against 0.76 on the gold answers
+    (`tools/bench replies`).
+  - A relevance gate (`gate.py`, `Config.gate`, off by default): a logistic
+    p(anything injected is used) over request-level features, learned from
+    the same labels, its threshold set from labels alone, served with
+    exploration. Fitted offline it cut off-topic injection from 56% to 15%
+    at 0.16 points of block recall; run end to end it cost 0.6-3.1 points
+    on LoCoMo and 3-35 points carried to LongMemEval, so it does not ship
+    on (docs/bench.md).
+  - No feature reads the query's cosine with a memory's neighbour in time.
+    Learned on LoCoMo, where the turn before a reply is the other speaker's
+    question, it cost up to 2.8 points of block recall on LongMemEval,
+    where (as in aimemory's own capture) neighbours are the user's own
+    turns (`FEATURE_VERSION` 4).
+  - `clear_suspect` and `suspects` stay for compatibility; nothing sets the
+    flag, and existing flags are cleared once.
+- `tools/bench`: LoCoMo and LongMemEval through the shipped read and learning
+  paths -- static retrieval, the clean-label ceiling, label regimes, the
+  detector's precision, the online loop (`--deployment`: every identity in
+  one store), leakage, LongMemEval cold transfer. `tools/benchmark.py`'s
+  numbers reproduce exactly. `tools/criterion.sh` runs the main criterion
+  end to end; `longmemeval --drop-each` scores a saved model with feature
+  groups zeroed. `tools/control.sh` asks whether the gain is learned from a
+  deployment's own use: `online --deployment --learn-half N` learns from
+  half the identities and scores all of them, `--ablate GROUPS` re-serves
+  the final reranker with feature groups zeroed, and `control` pairs the
+  runs (the criterion compares against untuned similarity order, which a
+  one-time re-weighting passes without any learning from use). `replies
+  --endpoint URL --model M` asks a real model each held-out question with
+  the block attached as the proxy attaches it and scores the detector's
+  labels on its replies against evidence, beside the gold answer's: every
+  learning number so far reads labels off the gold answer, which no model
+  writes, and the detector counts a memory a reply merely repeats as used.
+- Reads that do not grow with the store (`tests/test_scale.py`,
+  `tests/audit/bench_scale.py`): vectors held per process per identity
+  (`vecindex.py`, appended incrementally, re-read when `reembed` changes
+  them) instead of read and unpacked on every request (4 s at 100k
+  memories); keyword search capped to a message's rarest words; neighbour
+  lookups that range-scan the time index. BLAS products on the read path
+  use at most 8 threads (`threadpoolctl`, a new dependency): waking every
+  core of a 56-core machine cost more than the product. WAL files use
+  `synchronous=NORMAL`: FULL fsynced twice per request. `context()` at 100k
+  memories: 62 ms p50, 91 ms p95 (was 3.9 s).
+- Housekeeping: `erase` (row, index, vector, and the words in the event
+  log), `wipe` limited to one identity, `rederive` skipping revoked and
+  erased text, pruning of the request record past `retain_days` (never what
+  a retrain reads), credentials redacted wherever text is kept verbatim, a
+  trailing relative time ("(35 s ago)") trimmed before a line is stored, the
+  fastembed model cache under `~/.cache/aimemory/fastembed`. The `aimemory`
+  command: `reembed`, `prune`, `erase`, `stats`.
+- Procedures: a successful episode's tool sequence stored as an observed memory.
+- Background write queue in the library (`background=True | "pump" | False`,
+  `pump_writes`, `drain`); `HTTPBackend` and `LlamaCppBackend` for `send()`.
+- Proxy: identity in the URL path (`/i/<identity>/...`), episode/request
+  response headers, tool results from both wire formats, memory routes
+  (`begin`, `end`, `tool`, `outcome`, `context`, `stats`), `--identity-keys`,
+  `--outcome-rules`, refusal of an extractor on the upstream's server. The
+  newest user turn is queued for capture as the request goes upstream, not after
+  the reply: a client that sent its next request the moment a reply arrived beat
+  the write and recalled nothing. `X-AIMemory-Capture: off` keeps a request's
+  user turn out of memory (for apps whose "user" messages are generated status
+  pages); `end` takes `capture: false` and `context` takes `present` for the
+  same reasons. It listens on every interface by default
+  (`--host 0.0.0.0`), so clients on other machines can use it, and refuses
+  to start there without `--api-key` or `--identity-keys` (`--open` for a
+  trusted network); `--host 127.0.0.1` keeps it local. Hardened against what
+  an audit reproduced (`tests/test_proxy_hardening.py`): a request target
+  not starting with "/" (`@host/x` reached any host with the upstream
+  credential), chunked or negative-length bodies, lowercase credential
+  headers relayed beside the upstream key, the OpenAI credential header on
+  Anthropic side routes, idle connections held for ever
+  (`--upstream-timeout`, a 300 s idle timeout), a second status line written
+  into a stream the upstream dropped, a block attached to an old user message
+  inside an OpenAI tool loop, `/health` showing everything to a caller
+  without the key.
+- The extractor (`aimemory-extractor`): one daemon per system (flock + Unix
+  socket, peer-credential checks, user/shared/system modes), `extractor.toml`,
+  backends `openai`, `gguf` (fine-tuned logits or grammar), `mlx`, device choice
+  by free GPU memory, `fetch` with sha256, client fallback to chunks,
+  `rederive()`. Training pipeline: `label`, `dataset`, `train`, `evaluate`,
+  `convert` (Gemma tokenizer fixes for llama.cpp's converter). The daemon
+  answers a malformed line with an error instead of dropping the connection,
+  and opens its lock with O_NOFOLLOW. Training trains the label, slot and
+  answer token rows (`trainable_token_indices`, peft >= 0.15: they are
+  reserved tokens with untrained rows, which LoRA on the linear layers never
+  touches), puts the base `config.json` back after saving (a newer
+  transformers rewrote Gemma 4's `global_head_dim` and the converter
+  failed), and says to train in a separate environment when fastembed holds
+  huggingface-hub below what transformers needs. The proxy's refusal of an
+  extractor on its upstream's server also holds for a daemon first reached
+  after startup.
+- `tools/harness.py` (scenarios on verbatim capture, `--measure`),
+  `tools/show_memory.py`, pytest suite.
+
+Known:
+
+- The `train` extra pulls `huggingface-hub` 2.x, which fastembed 0.9 declares
+  incompatible; fastembed worked with it in testing here, and pip prints a
+  resolver warning.

@@ -1,0 +1,24 @@
+{"text": "I prefer tabs. The build is red today.", "spans": [[0, 14], [15, 38]], "labels": ["preference", "skip"]}
+{"text": "We deploy on Fridays. Thanks!", "spans": [[0, 21], [22, 29]], "labels": ["fact", "skip"]}
+{"text": "Hello there. I always use Helix as my editor.", "spans": [[0, 12], [13, 45]], "labels": ["skip", "preference"]}
+{"text": "What time is it?", "spans": [[0, 16]], "labels": ["skip"]}
+{"text": "I prefer tabs. The build is red today. ", "spans": [[0, 14], [15, 38]], "labels": ["preference", "skip"]}
+{"text": "We deploy on Fridays. Thanks! ", "spans": [[0, 21], [22, 29]], "labels": ["fact", "skip"]}
+{"text": "Hello there. I always use Helix as my editor. ", "spans": [[0, 12], [13, 45]], "labels": ["skip", "preference"]}
+{"text": "What time is it? ", "spans": [[0, 16]], "labels": ["skip"]}
+{"text": "I prefer tabs. The build is red today.  ", "spans": [[0, 14], [15, 38]], "labels": ["preference", "skip"]}
+{"text": "We deploy on Fridays. Thanks!  ", "spans": [[0, 21], [22, 29]], "labels": ["fact", "skip"]}
+{"text": "Hello there. I always use Helix as my editor.  ", "spans": [[0, 12], [13, 45]], "labels": ["skip", "preference"]}
+{"text": "What time is it?  ", "spans": [[0, 16]], "labels": ["skip"]}
+{"text": "I prefer tabs. The build is red today.   ", "spans": [[0, 14], [15, 38]], "labels": ["preference", "skip"]}
+{"text": "We deploy on Fridays. Thanks!   ", "spans": [[0, 21], [22, 29]], "labels": ["fact", "skip"]}
+{"text": "Hello there. I always use Helix as my editor.   ", "spans": [[0, 12], [13, 45]], "labels": ["skip", "preference"]}
+{"text": "What time is it?   ", "spans": [[0, 16]], "labels": ["skip"]}
+{"text": "I prefer tabs. The build is red today.    ", "spans": [[0, 14], [15, 38]], "labels": ["preference", "skip"]}
+{"text": "We deploy on Fridays. Thanks!    ", "spans": [[0, 21], [22, 29]], "labels": ["fact", "skip"]}
+{"text": "Hello there. I always use Helix as my editor.    ", "spans": [[0, 12], [13, 45]], "labels": ["skip", "preference"]}
+{"text": "What time is it?    ", "spans": [[0, 16]], "labels": ["skip"]}
+{"text": "I prefer tabs. The build is red today.     ", "spans": [[0, 14], [15, 38]], "labels": ["preference", "skip"]}
+{"text": "We deploy on Fridays. Thanks!     ", "spans": [[0, 21], [22, 29]], "labels": ["fact", "skip"]}
+{"text": "Hello there. I always use Helix as my editor.     ", "spans": [[0, 12], [13, 45]], "labels": ["skip", "preference"]}
+{"text": "What time is it?     ", "spans": [[0, 16]], "labels": ["skip"]}

@@ -1,0 +1,46 @@
+downloading LoCoMo -> /tmp/claude-1000/-src/7d472e02-c5c6-4a90-9e6c-26d2cb64cac2/scratchpad/bench/locomo10.json
+  embedder fastembed:BAAI/bge-base-en-v1.5
+  10 conversations, 5882 turns, 1986 questions, floor=0.51
+
+  profile=fts   (k=10, 1982 questions)
+    category      n   recall  complete     any    ret
+  ---------- ------ -------- --------- ------- ------
+       cat 1    282   32.8%    12.8%  57.8%   10.0
+       cat 2    321   68.1%    65.4%  71.0%   10.0
+       cat 3     92   29.2%    20.7%  39.1%    9.8
+       cat 4    841   68.5%    66.9%  70.0%   10.0
+  cat 5 (adv)    446   70.3%    69.7%  70.9%   10.0
+     OVERALL   1982   61.9%    57.5%  67.2%   10.0
+  retrieval p50 2.3ms  p95 3.7ms
+
+  profile=hybrid   (k=10, 1982 questions)
+    category      n   recall  complete     any    ret
+  ---------- ------ -------- --------- ------- ------
+       cat 1    282   40.6%    17.0%  69.9%   10.0
+       cat 2    321   72.9%    69.8%  76.0%   10.0
+       cat 3     92   31.8%    22.8%  43.5%    9.8
+       cat 4    841   71.2%    69.9%  72.5%   10.0
+  cat 5 (adv)    446   59.5%    58.7%  60.3%   10.0
+     OVERALL   1982   62.7%    57.7%  68.6%   10.0
+  retrieval p50 114.2ms  p95 187.1ms
+
+  NOTE: retrieval recall, not end-to-end QA accuracy; published LoCoMo
+  figures are the latter and are NOT comparable.
+=== NO FLOOR ===
+  embedder fastembed:BAAI/bge-base-en-v1.5
+  10 conversations, 5882 turns, 1986 questions, floor=0.0
+
+  profile=hybrid   (k=10, 1982 questions)
+    category      n   recall  complete     any    ret
+  ---------- ------ -------- --------- ------- ------
+       cat 1    282   41.1%    18.1%  69.9%   10.0
+       cat 2    321   73.6%    70.4%  76.6%   10.0
+       cat 3     92   31.0%    22.8%  41.3%   10.0
+       cat 4    841   72.5%    71.2%  73.8%   10.0
+  cat 5 (adv)    446   63.8%    63.0%  64.6%   10.0
+     OVERALL   1982   64.3%    59.4%  70.1%   10.0
+  retrieval p50 107.0ms  p95 145.3ms
+  off-topic: 100% of 100 unrelated questions returned something, 10.0 memories on average (right answer: 0)
+
+  NOTE: retrieval recall, not end-to-end QA accuracy; published LoCoMo
+  figures are the latter and are NOT comparable.

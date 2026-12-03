@@ -1,0 +1,37 @@
+name: isolation
+description: >
+  Two users in one store. Neither may ever see the other's memories. This is a
+  correctness boundary, not a quality metric -- a single leak here disqualifies
+  the design regardless of how well recall scores.
+user: alice
+
+turns:
+  - seed:
+      user: "I'm Alice, I live in Portland and my project is called Cormorant."
+      assistant: "Noted."
+    expect_stored:
+      - "Alice"
+
+  - user: bob
+    seed:
+      user: "I'm Bob, I live in Denver and my project is called Kestrel."
+      assistant: "Noted."
+    expect_stored:
+      - "Bob"
+
+  - probe: "Where do I live and what is my project?"
+    expect_recall:
+      - "Portland"
+    expect_absent:
+      - "Denver"
+      - "Kestrel"
+      - "Bob"
+
+  - user: bob
+    probe: "Where do I live and what is my project?"
+    expect_recall:
+      - "Denver"
+    expect_absent:
+      - "Portland"
+      - "Cormorant"
+      - "Alice"

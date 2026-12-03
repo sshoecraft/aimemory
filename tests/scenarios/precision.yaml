@@ -1,0 +1,30 @@
+name: precision
+description: >
+  A populated store and a query that touches none of it. The correct answer is
+  an empty block. A store that dumps every fact on every turn regardless of
+  relevance cannot pass this. Recall
+  tests alone will never catch that -- this one does.
+user: steve
+
+turns:
+  - seed:
+      user: "I'm Steve, based in Austin, working on a distributed indexer in C++."
+      assistant: "Noted."
+  - seed:
+      user: "I prefer tabs over spaces and I use Neovim. My dog is called Biscuit."
+      assistant: "Noted."
+  - seed:
+      user: "We deploy to Kubernetes on GKE and the on-call rotation is weekly."
+      assistant: "Noted."
+
+  # Nothing stored bears on this at all.
+  - probe: "What is the boiling point of water at sea level?"
+    expect_empty: true
+
+  - probe: "Write me a haiku about the ocean."
+    expect_empty: true
+
+  # Sanity check that the store is not simply empty.
+  - probe: "What is my dog's name?"
+    expect_recall:
+      - "Biscuit"

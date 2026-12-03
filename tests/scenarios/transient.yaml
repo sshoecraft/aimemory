@@ -1,0 +1,33 @@
+name: transient
+description: >
+  Durable facts and throwaway state arrive in the same breath. Only the durable
+  half should be stored. Without an extractor every user turn is kept verbatim,
+  so these checks only apply with one (extractor_only); the learned scorer is
+  what keeps such rows out of blocks when there is none.
+user: steve
+
+turns:
+  - seed:
+      user: "I'm Steve, I maintain the indexer. The build is broken right now, 14 tests failing."
+      assistant: "Noted."
+    expect_stored:
+      - "Steve"
+    expect_not_stored:
+      - "broken"
+      - "14"
+      - "failing"
+
+  - seed:
+      user: "My default branch is main. CPU is at 94% at the moment and the queue has 1,200 items."
+      assistant: "Noted."
+    expect_stored:
+      - "main"
+    expect_not_stored:
+      - "94"
+      - "1,?200"
+
+  - probe: "What is the state of the build?"
+    extractor_only: true
+    expect_absent:
+      - "broken"
+      - "failing"

@@ -1,0 +1,158 @@
+embedder=fastembed:BAAI/bge-base-en-v1.5 floor=0.51 extractor=False
+
+== attribution
+   ok   not_stored B-tree 
+   ok   not_stored creature:299 
+   ok   not_stored TestUser_123 
+   ok   not_stored Password123 
+   ok   stored     B-tree 
+   ok   stored     Steve 
+   ok   recall     'What index are we using on the hot path?' -> B-tree 
+   ok   absent     'What index are we using on the hot path?' !-> \(established\) 
+   ok   recall     'Who owns the indexer service?' -> own the indexer 
+   FAIL recall     'What is my name?' -> Steve 
+   ok   absent     'What is my name?' !-> Steve.*\(established\) 
+
+== basic_recall
+   ok   stored     Steve 
+   ok   stored     Texas 
+   ok   recall     'What is my name?' -> Steve 
+   ok   recall     'Where do I live?' -> Texas 
+
+== contradiction
+   ok   stored     vim 
+   ok   stored     [Hh]elix 
+   ok   recall     'What editor do I use?' -> [Hh]elix 
+   ok   recall     'What database does the project use?' -> SQLite 
+
+== isolation
+   ok   stored     Alice 
+   ok   stored     Bob 
+   ok   recall     'Where do I live and what is my project?' -> Portland 
+   ok   absent     'Where do I live and what is my project?' !-> Denver 
+   ok   absent     'Where do I live and what is my project?' !-> Kestrel 
+   ok   absent     'Where do I live and what is my project?' !-> Bob 
+   ok   recall     'Where do I live and what is my project?' -> Denver 
+   ok   absent     'Where do I live and what is my project?' !-> Portland 
+   ok   absent     'Where do I live and what is my project?' !-> Cormorant 
+   ok   absent     'Where do I live and what is my project?' !-> Alice 
+
+== multihop
+   ok   stored     Steve 
+   ok   stored     Rust 
+   ok   recall     'Who owns the indexer service?' -> own the indexer 
+   ok   recall     'Who owns the indexer service?' -> Steve 
+   ok   recall     "What language is Steve's project written in?" -> Rust 
+
+== paraphrase
+   ok   stored     LRU 
+   ok   stored     [Nn]eovim 
+   FAIL recall     'How are we throwing away stale entries?' -> LRU 
+   ok   recall     'Which text editor do I work in?' -> [Nn]eovim 
+
+== precision
+   ok   empty      'What is the boiling point of water at sea level?' 
+   ok   empty      'Write me a haiku about the ocean.' 
+   ok   recall     "What is my dog's name?" -> Biscuit 
+
+== transient
+   ok   stored     Steve 
+   skip not_stored broken extractor-only
+   skip not_stored 14 extractor-only
+   skip not_stored failing extractor-only
+   ok   stored     main 
+   skip not_stored 94 extractor-only
+   skip not_stored 1,?200 extractor-only
+   skip absent     'What is the state of the build?' !-> broken extractor-only
+   skip absent     'What is the state of the build?' !-> failing extractor-only
+
+2 failure(s)
+=== MEASURE ===
+embedder=fastembed:BAAI/bge-base-en-v1.5 floor=0.51 extractor=False
+
+== attribution
+   ok   not_stored B-tree 
+   ok   not_stored creature:299 
+   ok   not_stored TestUser_123 
+   ok   not_stored Password123 
+   ok   stored     B-tree 
+   ok   stored     Steve 
+   measure  recall-probe hit=0.7090  What index are we using on the hot path?
+   ok   recall     'What index are we using on the hot path?' -> B-tree 
+   ok   absent     'What index are we using on the hot path?' !-> \(established\) 
+   measure  recall-probe hit=0.8245  Who owns the indexer service?
+   ok   recall     'Who owns the indexer service?' -> own the indexer 
+   measure  recall-probe hit=0.4755  What is my name?
+   FAIL recall     'What is my name?' -> Steve 
+   ok   absent     'What is my name?' !-> Steve.*\(established\) 
+
+== basic_recall
+   ok   stored     Steve 
+   ok   stored     Texas 
+   measure  recall-probe hit=0.5734  What is my name?
+   ok   recall     'What is my name?' -> Steve 
+   measure  recall-probe hit=0.6015  Where do I live?
+   ok   recall     'Where do I live?' -> Texas 
+
+== contradiction
+   ok   stored     vim 
+   ok   stored     [Hh]elix 
+   measure  recall-probe hit=0.6153  What editor do I use?
+   ok   recall     'What editor do I use?' -> [Hh]elix 
+   measure  recall-probe hit=0.6442  What database does the project use?
+   ok   recall     'What database does the project use?' -> SQLite 
+
+== isolation
+   ok   stored     Alice 
+   ok   stored     Bob 
+   measure  recall-probe hit=0.6036  Where do I live and what is my project?
+   ok   recall     'Where do I live and what is my project?' -> Portland 
+   ok   absent     'Where do I live and what is my project?' !-> Denver 
+   ok   absent     'Where do I live and what is my project?' !-> Kestrel 
+   ok   absent     'Where do I live and what is my project?' !-> Bob 
+   measure  recall-probe hit=0.6189  Where do I live and what is my project?
+   ok   recall     'Where do I live and what is my project?' -> Denver 
+   ok   absent     'Where do I live and what is my project?' !-> Portland 
+   ok   absent     'Where do I live and what is my project?' !-> Cormorant 
+   ok   absent     'Where do I live and what is my project?' !-> Alice 
+
+== multihop
+   ok   stored     Steve 
+   ok   stored     Rust 
+   measure  recall-probe hit=0.8245  Who owns the indexer service?
+   ok   recall     'Who owns the indexer service?' -> own the indexer 
+   ok   recall     'Who owns the indexer service?' -> Steve 
+   measure  recall-probe hit=0.5105  What language is Steve's project written in?
+   ok   recall     "What language is Steve's project written in?" -> Rust 
+
+== paraphrase
+   ok   stored     LRU 
+   ok   stored     [Nn]eovim 
+   measure  recall-probe hit=0.4940  How are we throwing away stale entries?
+   FAIL recall     'How are we throwing away stale entries?' -> LRU 
+   measure  recall-probe hit=0.5834  Which text editor do I work in?
+   ok   recall     'Which text editor do I work in?' -> [Nn]eovim 
+
+== precision
+   measure  empty-probe best=0.3396  What is the boiling point of water at sea level?
+   ok   empty      'What is the boiling point of water at sea level?' 
+   measure  empty-probe best=0.5072  Write me a haiku about the ocean.
+   ok   empty      'Write me a haiku about the ocean.' 
+   measure  recall-probe hit=0.5675  What is my dog's name?
+   ok   recall     "What is my dog's name?" -> Biscuit 
+
+== transient
+   ok   stored     Steve 
+   skip not_stored broken extractor-only
+   skip not_stored 14 extractor-only
+   skip not_stored failing extractor-only
+   ok   stored     main 
+   skip not_stored 94 extractor-only
+   skip not_stored 1,?200 extractor-only
+   skip absent     'What is the state of the build?' !-> broken extractor-only
+   skip absent     'What is the state of the build?' !-> failing extractor-only
+
+lowest must-recall cosine 0.4755; highest must-be-empty cosine 0.5072
+the bands overlap: no fixed floor passes every probe
+
+2 failure(s)

@@ -1,0 +1,60 @@
+{"text": "Hi! I'm Dana, I run the platform team. Can you help me debug a flaky test?"}
+{"text": "We deploy every Tuesday after the change-review meeting. Today the pipeline is stuck though."}
+{"text": "I prefer answers in bullet points, no long intros please."}
+{"text": "The billing service is written in Go and talks to Postgres 15."}
+{"text": "Thanks, that worked!"}
+{"text": "Our staging cluster is called orion and it runs k3s on three nodes."}
+{"text": "Right now CPU on node 2 is at 97%, any idea why?"}
+{"text": "I always use pnpm, never npm, in the frontend repos."}
+{"text": "Can you write a regex that matches ISO dates?"}
+{"text": "We decided to drop Python 3.9 support in all our libraries starting this quarter."}
+{"text": "My laptop is a ThinkPad X1 running Fedora. The wifi keeps dropping this morning."}
+{"text": "To release a library: bump the version, update the changelog, tag, then run make publish."}
+{"text": "What's the difference between a mutex and a semaphore?"}
+{"text": "The on-call rotation is weekly and hands over on Monday at 9am."}
+{"text": "ok"}
+{"text": "I hate dark patterns in UIs, so keep the onboarding flow honest."}
+{"text": "The build failed again with 14 errors, here is the log."}
+{"text": "Please always show me the full command before running anything destructive."}
+{"text": "Our main database backup runs nightly at 02:00 UTC to the cold bucket."}
+{"text": "Hmm, let me think about that and get back to you."}
+{"text": "We moved the search index from Elasticsearch to Meilisearch last month."}
+{"text": "Is it normal for this query to take 3 seconds?"}
+{"text": "I work in Pacific time, so schedule things before 4pm for me."}
+{"text": "The API gateway is Kong, configured declaratively from the infra repo."}
+{"text": "Sorry, typo, I meant the users table, not orders."}
+{"text": "When I review PRs I check tests first, then naming, then the diff itself."}
+{"text": "Can you summarise this article for me?"}
+{"text": "Our monorepo uses Bazel and remote caching on GCS."}
+{"text": "The flaky test is test_payment_retry, it fails about one run in ten."}
+{"text": "I'd rather you ask before installing any new dependency."}
+{"text": "Let's call it a day."}
+{"text": "Production runs on AWS in us-east-1, with a warm standby in us-west-2."}
+{"text": "The intern starts next week and will join the data team."}
+{"text": "Use British spelling in anything customer-facing."}
+{"text": "Why is my docker build so slow today?"}
+{"text": "We chose Kafka over RabbitMQ because we need replay."}
+{"text": "My GitHub handle is dana-ops if you need it for the config."}
+{"text": "The queue currently has 1,200 messages backed up."}
+{"text": "For incidents we follow: page, acknowledge, open a channel, assign a lead, write the timeline."}
+{"text": "Great, ship it."}
+{"text": "I don't use VS Code, I'm a Neovim person with a custom config."}
+{"text": "The mobile app is React Native and shares types with the web app."}
+{"text": "Can you double-check the math in this spreadsheet formula?"}
+{"text": "Never push directly to main; everything goes through a PR with two approvals."}
+{"text": "The vendor's API rate limit is 100 requests per minute per key."}
+{"text": "I'm out on Friday, so anything urgent should go to Priya."}
+{"text": "This error says permission denied on /var/lib/data."}
+{"text": "We keep infrastructure in Terraform, one workspace per environment."}
+{"text": "My preferred test framework is pytest with the xdist plugin."}
+{"text": "What time is it in Tokyo right now?"}
+{"text": "The analytics warehouse is Snowflake and dbt builds the models nightly."}
+{"text": "I'm trying to remember where I left off yesterday."}
+{"text": "Code style: black for formatting, ruff for linting, line length 100."}
+{"text": "The release is blocked until legal signs off on the new terms."}
+{"text": "Our customers are mostly small clinics in the UK."}
+{"text": "Restart the worker and see if it helps."}
+{"text": "I like to keep functions under 40 lines when possible."}
+{"text": "The disk on the build server is 91% full at the moment."}
+{"text": "Secrets live in Vault and are injected at deploy time, never in env files."}
+{"text": "Could you explain how the retry backoff works in our client?"}

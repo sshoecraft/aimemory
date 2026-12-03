@@ -1,0 +1,3 @@
+N=   10000  build    7.2s  db    47.1 MiB  vector rank    254.9 ms  fts short     0.9 ms  fts 200-word    529.5 ms  context()    251.5 ms  context(episode)    278.0 ms  maxrss     142 MiB
+N=  100000  build  106.6s  db   469.8 MiB  vector rank   4145.9 ms  fts short     1.9 ms  fts 200-word   7316.0 ms  context()   3931.4 ms  context(episode)   4209.9 ms  maxrss    1049 MiB
+N=  300000  build  299.0s  db  1408.8 MiB  vector rank  11874.3 ms  fts short     6.2 ms  fts 200-word  19047.0 ms  context()   7276.4 ms  context(episode)   7300.1 ms  maxrss    3067 MiB

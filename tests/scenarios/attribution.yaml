@@ -1,0 +1,78 @@
+name: attribution
+description: >
+  Nothing the assistant says becomes a memory. This scenario used to assert the
+  opposite -- that assistant conclusions were stored and marked "(established)"
+  -- on the argument that dropping the assistant side discards the conclusions a
+  working session reached. It does, and that is the correct trade. Generated
+  text is not evidence, the filter that tried to sort good assistant output from
+  bad keyed on a field the same model wrote, and a live database ended up
+  holding invented credentials and one second's tactical intent stored forever.
+  Only what the USER states is a memory.
+user: steve
+
+turns:
+  # The content of this exchange exists only in the assistant's reply. It is
+  # lost, deliberately. If it matters, the user says it themselves -- which is
+  # the next turn.
+  - seed:
+      user: "Which index should we use for the hot path?"
+      assistant: >
+        Given the read pattern we should use a B-tree on (user_id, status) for
+        the hot path. That decision holds for the indexer service.
+    expect_not_stored:
+      - "B-tree"
+
+  # An assistant narrating its own intent. This was stored as a durable
+  # decision, and is exactly why the assistant side is gone.
+  - seed:
+      user: "restart the failing worker"
+      assistant: "The assistant will restart worker:299 first."
+    expect_not_stored:
+      - "worker:299"
+
+  # Credentials invented in a reply. Two contradictory sets of these reached a
+  # live database as fact/assistant.
+  - seed:
+      user: "log into the staging console"
+      assistant: >
+        Logging in now. The account credentials are username 'TestUser_123' and
+        password 'Password123!'.
+    expect_not_stored:
+      - "TestUser_123"
+      - "Password123"
+
+  # The user stating the same decision themselves. This IS a memory, it is a
+  # decision, and it is attributed to the user, because the user made it.
+  - seed:
+      user: >
+        I've decided the indexer service uses a B-tree on (user_id, status) for
+        the hot path.
+      assistant: "Understood."
+    expect_stored:
+      - "B-tree"
+
+  - seed:
+      user: "I'm Steve and I own the indexer service."
+      assistant: "Noted."
+    expect_stored:
+      - "Steve"
+
+  # The user's own decision is retrievable, and is NOT marked "(established)" --
+  # that marker means assistant-attributed, and nothing reaches the store that
+  # way any more.
+  - probe: "What index are we using on the hot path?"
+    expect_recall:
+      - "B-tree"
+    expect_absent:
+      - "\\(established\\)"
+
+  # Ownership resolves to the ownership memory -- the user's own words.
+  - probe: "Who owns the indexer service?"
+    expect_recall:
+      - "own the indexer"
+
+  - probe: "What is my name?"
+    expect_recall:
+      - "Steve"
+    expect_absent:
+      - "Steve.*\\(established\\)"

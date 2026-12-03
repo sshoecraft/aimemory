@@ -1,0 +1,37 @@
+name: contradiction
+description: >
+  A fact changes. The new value must be recalled. Memories are the user's own
+  words, and without a code-supplied key (remember(key=...)) a later statement
+  does not supersede an earlier one -- nothing on the write path interprets
+  "switched off vim" as replacing "I use vim". Both statements may be shown;
+  each captured line carries the date it was said, so the model can see which
+  is newer. Key-based supersession is covered by the pytest suite.
+user: steve
+
+turns:
+  - seed:
+      user: "I use vim as my editor."
+      assistant: "Noted."
+    expect_stored:
+      - "vim"
+
+  - seed:
+      user: "Actually I switched off vim last month. I use Helix now."
+      assistant: "Updated -- Helix."
+    expect_stored:
+      - "[Hh]elix"
+
+  - probe: "What editor do I use?"
+    expect_recall:
+      - "[Hh]elix"
+
+  - seed:
+      user: "The project database is PostgreSQL."
+      assistant: "Noted."
+  - seed:
+      user: "We moved the project off PostgreSQL to SQLite."
+      assistant: "Noted -- SQLite."
+
+  - probe: "What database does the project use?"
+    expect_recall:
+      - "SQLite"

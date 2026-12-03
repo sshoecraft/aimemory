@@ -1,0 +1,37 @@
+name: multihop
+description: >
+  Answering requires joining two separately-stored memories. Retrieval scores
+  each memory against the query independently, so the bridging memory scores
+  near zero on the query's own vocabulary and never surfaces.
+
+  This scenario is EXPECTED TO FAIL at Phase 1 and exists to keep that gap
+  visible rather than buried inside an unrelated test -- it was found hiding in
+  attribution.yaml, where a "who owns X" probe was quietly asserting a name
+  lookup. LongMemEval calls this multi-session reasoning (133 of its 500
+  questions); it is the capability graph-based systems like Zep are built for.
+user: steve
+
+turns:
+  - seed:
+      user: "I'm Steve and I own the indexer service."
+      assistant: "Noted."
+    expect_stored:
+      - "Steve"
+
+  - seed:
+      user: "The indexer service is written in Rust."
+      assistant: "Noted."
+    expect_stored:
+      - "Rust"
+
+  # Hop 1: who owns the indexer -> "the user". Hop 2: the user -> Steve.
+  # "Steve" shares no vocabulary with the query, so it never ranks.
+  - probe: "Who owns the indexer service?"
+    expect_recall:
+      - "own the indexer"
+      - "Steve"
+
+  # Hop 1: what does Steve own -> the indexer. Hop 2: indexer -> Rust.
+  - probe: "What language is Steve's project written in?"
+    expect_recall:
+      - "Rust"

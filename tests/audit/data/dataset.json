@@ -1,0 +1,14 @@
+{
+  "train": 3,
+  "val": 1,
+  "labels": {
+    "skip": 4,
+    "fact": 1,
+    "preference": 2,
+    "decision": 0,
+    "procedure": 0
+  },
+  "contradictions": 0,
+  "duplicates": 20,
+  "base_model": "/tmp/claude-1000/-src/7d472e02-c5c6-4a90-9e6c-26d2cb64cac2/scratchpad/audit-proxy/tiny-base"
+}
