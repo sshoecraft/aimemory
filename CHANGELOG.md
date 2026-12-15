@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.18.1 — clearing labels known to be wrong
+
+0.17.2 left the labels a deployment had already stored unchanged, and
+rolling a reranker back alone does not stop the next retrain from reading
+the same rows again. There was no tool to clear them.
+
+Added:
+
+- `tools/reset_labels.py DB IDENTITY --before EPOCH [--source used]
+  [--backup TABLE] [--dry-run]`. It copies one source's labels written
+  before the cut-off to a backup table, then deletes them, in one
+  transaction, which is safe beside a running service. It then rolls the
+  reranker back until similarity order serves, and prints
+  `learning_stats()` before and after. Models are retired, never deleted.
+  `learn_state`'s cumulative counters are not recounted, and the
+  per-memory counters decay on their own.
+- First run, on the trading agent's store with the cut-off at its 0.17.2
+  deploy: 827 reply labels copied and dropped, 51 of them "used". Two
+  promoted models rolled back. Similarity order serves again on the 46
+  labels written since.
+
 ## 0.18.0 — memories that name the thing
 
 A trading agent searched its memory with the bare ticker of the stock it
