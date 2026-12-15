@@ -64,6 +64,24 @@ def test_record_false_writes_nothing(loop):
         assert loop.store.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
 
 
+def test_mentions_keeps_only_memories_naming_the_thing_and_records_only_them(loop):
+    laes = loop.remember("Closed a long of 360 LAES, realized -151.23 USD.", kind="event").id
+    ehgo = loop.remember("Closed a long of 320 EHGO, realized -220.83 USD.", kind="event").id
+    plaes = loop.remember("Closed a long of 100 PLAES, realized +12.00 USD.", kind="event").id
+    owner = loop.remember("Owner said: a closed long that lost twice means stop for the day.",
+                          kind="utterance").id
+    block = loop.context("closed long realized", mentions=["laes"],
+                         mention_exempt_kinds=("utterance",))
+    shown = {m.id for m in block.memories}
+    assert laes in shown and owner in shown
+    assert ehgo not in shown and plaes not in shown
+    recorded = {r["memory_id"] for r in loop.store.db.execute(
+        "SELECT memory_id FROM impressions WHERE request_id=?", (block.request_id,))}
+    assert recorded == shown
+    # Without the filter the other tickers come back.
+    assert ehgo in {m.id for m in loop.context("closed long realized", record=False).memories}
+
+
 def test_feedback_labels_only_what_was_shown_and_counts_it(loop):
     useful, other = project_notes(loop)
     block = loop.context("project rollout status")

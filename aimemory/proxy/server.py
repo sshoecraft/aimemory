@@ -34,7 +34,8 @@ library method of the same name):
                                                     with request_id, labels the reply
     POST tool      {episode, call_id, name, arguments, result, is_error?}
     POST outcome   {episode | request, result, evidence?, data?}
-    POST context   {query, episode?, present?}   -> the block, read-only
+    POST context   {query, episode?, present?, mentions?, mention_exempt_kinds?}
+                                                 -> the block and its request_id
     GET  stats
 
 The episode of a chat request is a hash of (identity, system prompt, first user
@@ -431,7 +432,9 @@ class Proxy:
             return 200, memory.stats()
         if action == "context":
             block = memory.context(payload.get("query") or "", episode=payload.get("episode"),
-                                   present=payload.get("present") or "")
+                                   present=payload.get("present") or "",
+                                   mentions=payload.get("mentions"),
+                                   mention_exempt_kinds=payload.get("mention_exempt_kinds") or ())
             return 200, block_json(block)
         if action == "begin":
             messages = payload.get("messages")

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.18.0 — memories that name the thing
+
+A trading agent searched its memory with the bare ticker of the stock it
+was reading. Most of each block was memories about other stocks, because a
+short symbol's embedding is close to every other ticker-heavy line. The app
+cannot filter the block after `context()`. The request has already
+recorded those memories as shown, and the reply would label them unused
+although the model never saw them: a new false-label source of the kind
+0.17.2 removed.
+
+Added:
+
+- `context(..., mentions=, mention_exempt_kinds=)`. With `mentions`, only
+  retrieval candidates that name one of those strings as a whole word, case
+  ignored, go on to the gate, the reranker, the block and the record. Kinds
+  in `mention_exempt_kinds` pass regardless, and pinned rows are not
+  affected. The proxy's `POST context` route takes the same two fields.
+- Test: only the named memories are shown and recorded, a longer symbol
+  containing the name does not count, and an exempt kind passes.
+- interface.md, proxy.md and embedding.md document it, including why
+  filtering `block.memories` afterwards is not the same.
+
 ## 0.17.2 — reading an agent's tool calls
 
 The reply detector was checked by hand against an agent's live traffic, a

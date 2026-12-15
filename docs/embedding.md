@@ -100,6 +100,25 @@ questions got some. Nothing learned removes them. Pinned preferences go in
 whatever the request. If your app knows a request needs no memory, do not
 call `context` for it.
 
+When the request is about one named thing -- a stock, a ticket, a host --
+and only memories naming it belong, pass it as `mentions`:
+
+```python
+block = memory.context(f"{symbol} trades", present=page_text,
+                       mentions=[symbol], mention_exempt_kinds=("utterance",))
+```
+
+A short identifier is a poor cue on its own: a bare ticker symbol's
+embedding is close to every other ticker-heavy line, and on a trading agent
+most of the block was memories about other stocks. `mentions` drops every
+candidate that does not name it as a whole word, before anything is
+recorded. Filtering `block.memories` yourself afterwards is not the same:
+the request has already recorded those memories as shown, so the reply
+labels them unused although the model never saw them. Kinds in
+`mention_exempt_kinds` pass regardless (the owner's own words, say).
+Retrieval still decides the candidates, so put the identifier in the cue
+too, where the keyword ranker finds it.
+
 Every recorded request gets `block.request_id`; that is what the reply is
 labelled against (next section).
 

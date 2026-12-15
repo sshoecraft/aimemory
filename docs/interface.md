@@ -41,7 +41,7 @@ the tool calls that ran, with their error state. An app that only calls
 
 | | |
 |---|---|
-| `context(text, episode=None, present="", record=True)` | the block, or `None` when nothing qualifies; memories found in `present` (the prompt you are about to send) are left out. `block.memories` (with their `id`s), `block.text`, `block.request_id`. `record=False` records nothing and does not explore: a look at what would be injected |
+| `context(text, episode=None, present="", record=True, mentions=None, mention_exempt_kinds=())` | the block, or `None` when nothing qualifies; memories found in `present` (the prompt you are about to send) are left out. `block.memories` (with their `id`s), `block.text`, `block.request_id`. `record=False` records nothing and does not explore: a look at what would be injected. `mentions` keeps only candidates that name one of those strings as a whole word, case ignored; kinds in `mention_exempt_kinds` pass regardless; pinned rows are not affected. It applies before the request is recorded, so a dropped memory is never labelled |
 | `prompt(text)` | the block as a string, `""` when empty |
 | `apply(messages, query=None, system=None, placement="block", episode=None)` | attach the block; returns `(messages, system)` |
 | `recall(text, ...)` | ranked memories, no floor, no reranker |

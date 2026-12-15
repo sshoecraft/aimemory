@@ -28,6 +28,7 @@ it scores.
 """
 
 import random
+import re
 import time
 import uuid
 
@@ -81,11 +82,24 @@ def carried_by(present):
     return lambda memory: textutil.normalize(memory.text) in haystack
 
 
+def naming(mentions, exempt_kinds=()):
+    """A test for "this memory names one of `mentions`": each a whole word,
+    case ignored. A memory of a kind in `exempt_kinds` passes regardless.
+    None when there is nothing to require."""
+    words = [str(m).strip() for m in (mentions or []) if str(m).strip()]
+    if not words:
+        return None
+    pattern = re.compile(r"(?<![0-9A-Za-z])(?:" + "|".join(re.escape(w) for w in words)
+                         + r")(?![0-9A-Za-z])", re.IGNORECASE)
+    exempt = set(exempt_kinds or ())
+    return lambda memory: memory.kind in exempt or bool(pattern.search(memory.text or ""))
+
+
 def build_block(identities, identity, query, per_read_max, token_budget,
                 floor, pinned_budget=0, policy=None, explore=0.0, depth=32, holdback=0.0,
                 rng=None, episode=None, request_id=None, present="", record=True,
                 learning=True, half_life_days=30.0, interleave=0.0, gate=None,
-                gate_explore=0.0):
+                gate_explore=0.0, mentions=None, mention_exempt_kinds=()):
     """Recall for `query` and render a bounded block, or None if nothing fits.
 
     `present` is the text the request already carries -- its system prompt and
@@ -103,6 +117,13 @@ def build_block(identities, identity, query, per_read_max, token_budget,
     request is recorded too. The block carries `request_id` and `episode`.
     `record=False` builds the block and writes nothing.
 
+    `mentions`, when given, keeps only the retrieval candidates that name one
+    of those strings as a whole word (kinds in `mention_exempt_kinds` pass
+    regardless; pinned rows are not affected). It applies before the gate,
+    the reranker and the record, so nothing the model was not shown is
+    recorded as shown -- filtering the block afterwards would have the reply
+    label memories it never saw as unused.
+
     `gate` is the promoted relevance gate (`gate.Gate`) or None. A request it
     blocks gets no relevance memories (pinned rows still go in), except with
     probability `gate_explore`, logged. With `learning` every recorded
@@ -112,7 +133,8 @@ def build_block(identities, identity, query, per_read_max, token_budget,
     store = identities.store(identity)
     keep_gate_row = record and learning
     gathered = gather(identities, identity, query, per_read_max, floor, pinned_budget,
-                      present, keep_raw=keep_gate_row or gate is not None)
+                      present, keep_raw=keep_gate_row or gate is not None,
+                      mentions=mentions, mention_exempt_kinds=mention_exempt_kinds)
     gate_row = None
     if keep_gate_row or gate is not None:
         gate_row = gate_decision(store, identity, gathered, floor, gate,
@@ -168,10 +190,12 @@ class Gathered:
 
 
 def gather(identities, identity, query, per_read_max, floor, pinned_budget=0, present="",
-           keep_raw=False):
-    """Embed, pinned pass, retrieval over-fetch, floor, present filter, hop."""
+           keep_raw=False, mentions=None, mention_exempt_kinds=()):
+    """Embed, pinned pass, retrieval over-fetch, floor, present filter,
+    mentions filter, hop."""
     store = identities.store(identity)
     carried = carried_by(present)
+    names = naming(mentions, mention_exempt_kinds)
     text = (query or "").strip()
     vector = None
     if text and store.embedder.available:
@@ -191,7 +215,10 @@ def gather(identities, identity, query, per_read_max, floor, pinned_budget=0, pr
         if floor > 0 and identities.profile in ("vector", "hybrid"):
             found = [m for m in found if m.cosine >= floor]
         found = [m for m in found if not carried(m)]
-        bridged = [m for m in store.bridge(identity, found[:per_read_max]) if not carried(m)]
+        if names is not None:
+            found = [m for m in found if names(m)]
+        bridged = [m for m in store.bridge(identity, found[:per_read_max])
+                   if not carried(m) and (names is None or names(m))]
         for memory in bridged:
             memory.bridged = True
         found = found + bridged

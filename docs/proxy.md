@@ -143,7 +143,7 @@ read for labels against the messages with the block stripped out:
 | `POST end` | `{episode, messages, request_id?, reply?, system?, finish_reason?, capture?}` | captures the newest user message; with `request_id`, reads `reply` for which injected memories it used |
 | `POST tool` | `{episode, call_id, name, arguments, result, is_error?}` | records a tool result; returns the outcome it caused, if any |
 | `POST outcome` | `{episode` or `request, result, evidence?, data?}` | records `success`/`failure` |
-| `POST context` | `{query, episode?, present?}` | the block and its `request_id`; captures nothing. Memories found in `present` (the text you are about to send) are left out |
+| `POST context` | `{query, episode?, present?, mentions?, mention_exempt_kinds?}` | the block and its `request_id`; captures nothing. Memories found in `present` (the text you are about to send) are left out; with `mentions`, only memories naming one of them (as `context()` in interface.md) |
 | `GET stats` (or `POST`) | | the identity's counts, learning state, write queue |
 
 A C++ app keeps its llama.cpp call between `begin` and `end`, and passes

@@ -520,7 +520,7 @@ class MemorySystem:
 
     def context(self, text="", token_budget=None, per_read_max=None, floor=None,
                 pinned_budget=None, episode=None, request_id=None, present="",
-                record=True):
+                record=True, mentions=None, mention_exempt_kinds=()):
         """A bounded memory block for this query, or None.
 
         Returns None -- not an empty block -- when nothing qualifies, so `if
@@ -532,6 +532,13 @@ class MemorySystem:
         so `reply()` or `feedback()` can label it later; with `episode` an
         outcome can be credited to it as well. `record=False` writes nothing
         and does not explore: a look at what would be injected.
+
+        `mentions` (strings) keeps only candidates that name one of them as a
+        whole word, case ignored -- an agent reading one stock gets memories
+        about that stock, not the other tickers a bare symbol's embedding is
+        close to. Kinds in `mention_exempt_kinds` pass regardless, and pinned
+        rows are not affected. It applies before anything is recorded, so a
+        memory it drops is never labelled.
         """
         return build_block(
             self.binding, self.identity, text,
@@ -544,7 +551,8 @@ class MemorySystem:
             episode=episode, request_id=request_id, present=present, record=record,
             learning=self.config.learn, half_life_days=self.config.half_life_days,
             interleave=self.config.interleave, gate=self.gate(),
-            gate_explore=self.config.gate_explore)
+            gate_explore=self.config.gate_explore, mentions=mentions,
+            mention_exempt_kinds=mention_exempt_kinds)
 
     def prompt(self, text=""):
         """`context()` as a string. Empty when there is nothing to inject."""
