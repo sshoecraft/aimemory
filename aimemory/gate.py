@@ -220,11 +220,18 @@ def labelled_rows(db, user_id=None, window=2000):
     reading, as everywhere)."""
     where = "" if user_id is None else "AND g.user_id = ?"
     params = () if user_id is None else (user_id,)
+    # One label per memory first -- the app's feedback when it gave one,
+    # otherwise the reply's -- then the request is used when any is.
     rows = db.execute(
         "SELECT g.features, g.propensity, "
         "  MAX(CASE WHEN l.value >= 0.5 THEN 1 ELSE 0 END) AS used "
-        "FROM gate_rows g JOIN labels l ON l.request_id = g.request_id "
-        "AND l.user_id = g.user_id "
+        "FROM gate_rows g JOIN ("
+        "  SELECT request_id, user_id, memory_id, "
+        "    COALESCE(MAX(CASE WHEN source = 'feedback' THEN value END), "
+        "             MAX(CASE WHEN source = 'used' THEN value END)) AS value "
+        "  FROM labels WHERE source IN ('used', 'feedback') "
+        "  GROUP BY request_id, user_id, memory_id"
+        ") l ON l.request_id = g.request_id AND l.user_id = g.user_id "
         f"WHERE g.blocked = 0 {where} "
         "GROUP BY g.request_id, g.user_id ORDER BY MAX(g.at) DESC LIMIT ?",
         params + (window,)).fetchall()

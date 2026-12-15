@@ -27,8 +27,11 @@ own upstream.
 Memory routes, under `/i/<identity>/aimemory/` (each a thin call into the
 library method of the same name):
 
-    POST begin     {messages, tools?, episode?}  -> injected messages, ids
-    POST end       {episode, messages, capture?} -> captures the newest user turn
+    POST begin     {messages, system?, episode?, placement?}
+                                                 -> injected messages, request_id
+    POST end       {episode, messages, request_id?, system?, reply?,
+                    finish_reason?, capture?}    -> captures the newest user turn;
+                                                    with request_id, labels the reply
     POST tool      {episode, call_id, name, arguments, result, is_error?}
     POST outcome   {episode | request, result, evidence?, data?}
     POST context   {query, episode?, present?}   -> the block, read-only

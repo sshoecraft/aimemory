@@ -79,6 +79,30 @@ def test_feedback_labels_only_what_was_shown_and_counts_it(loop):
     assert stats[shown[0]][1:3] == pytest.approx((1.0, 1.0))
 
 
+@pytest.mark.parametrize("feedback_first", [True, False])
+def test_the_apps_feedback_wins_over_the_replys_label_whichever_came_first(loop, feedback_first):
+    project_notes(loop)
+    block = loop.context("project rollout status")
+    shown = [m.id for m in block.memories]
+    db = loop.store.db
+
+    def reply_label():
+        # What the reply reader stores: source 'used'.
+        db.execute("INSERT INTO labels (request_id, user_id, memory_id, source, value, at) "
+                   "VALUES (?,?,?,?,?,?)", (block.request_id, loop.identity, shown[0], "used",
+                                            1.0, time.time()))
+        db.commit()
+
+    if not feedback_first:
+        reply_label()
+    loop.feedback(block.request_id, used=[], unused=[shown[0]])
+    if feedback_first:
+        reply_label()
+    (request,) = ledger.labelled_requests(db, loop.identity, 10)
+    label = {r["memory_id"]: r["label"] for r in request["rows"]}[shown[0]]
+    assert label == 0.0
+
+
 def test_counters_kept_by_increment_equal_a_full_recount(loop):
     project_notes(loop)
     rng = random.Random(3)

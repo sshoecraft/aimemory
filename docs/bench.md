@@ -4,9 +4,25 @@
 benchmarks, through the shipped read path (`recall.gather`, `recall.choose`)
 and the shipped learning path (`MemorySystem.reply`, `feedback`, `retrain`),
 on stores built with the real `Store.add`. Everything runs on CPU; vectors
-are cached under `AIMEM_BENCH_DIR` (default `~/.cache/aimemory/bench`), and
-results go to `<bench dir>/results/*.jsonl` with the configuration, seed and
-dataset hash on every row.
+are cached under `AIMEM_BENCH_DIR` (default `~/.cache/aimemory/bench`).
+
+Result files go to `<bench dir>/results/` (or `--results DIR`). Each row is
+one scored question; besides its scores it carries:
+
+- `static-<variant>-<time>.jsonl`: profile and floor; no seed or dataset hash.
+- `ceiling-<time>.jsonl`: depth (a row per depth); no seed or dataset hash.
+- `detector-<time>.jsonl`: the chosen detector settings (a row per reply
+  mode: answer, echo, null).
+- `online-<split>[-deployment][-half<N>]-s<first seed>-<time>.jsonl`: seed,
+  split, simulator, the run's configuration and the dataset hash. With
+  `--deployment`, the promoted reranker goes to `models/<simulator>-seed<N>.npz`
+  and its relevance gate, if one was promoted, to `models/gates/`.
+- `replies` writes outside `results/`: its cache to
+  `<bench dir>/replies/<model>.jsonl` and its report to
+  `<bench dir>/replies/<model>-report.json`.
+
+`leak`, `longmemeval`, `regimes`, `gate`, `lab`, `report` and `control` print
+their results and write no file.
 
 This page says what each command measures, the gates its numbers are judged
 against (written before the learner existed), and the measurements that
@@ -73,6 +89,10 @@ Simulated gains are known to overstate real ones.
 | `online` | the real loop: stream the training groups' questions (plus 20% questions from other conversations, which have no evidence here) through `context`, label each request, let the reranker retrain and promote itself; score held-out groups with the final policy. `--deployment` puts every identity in one store with one reranker |
 | `leak` | injection rate on ten off-topic probes and 200 cross-conversation questions per identity, for similarity order and each saved reranker |
 | `longmemeval` | static block recall on LongMemEval, and with each reranker saved by `online --deployment` |
+| `lab` | a candidate feature group (`context`, `cluster`, `session`, computed in the bench) added to the clean-label ceiling fit, in-sample and on held-out groups: whether it raises the ceiling before it goes into `features.py` |
+| `gate` | a request-level relevance gate against raising the fixed floor, on held-out groups: block recall lost, off-topic and cross-conversation injection; `--cross-encoder` adds a cross-encoder reference |
+| `replies` | a real model (`--endpoint URL --model M`) asked each held-out question with no memory, with the block, and with exactly the evidence: token F1, and the detector's labels on its replies |
+| `control` | pairs `online --deployment` runs: `--learn-half` runs for own use against transfer, `--ablate` runs for each zeroed feature group |
 | `report` | combines result files: the paired delta, its bootstrap interval, per category |
 
 ## Gates (pre-registered)
@@ -136,11 +156,20 @@ lexical +11.39 -> +9.40; LongMemEval: every model within 0.31 points of
 similarity order or above it. The clustering and stretch columns stay:
 zeroing them made LongMemEval no better or worse.
 
+This is how the decision was made, not a run to repeat: the `ctx_*` columns
+no longer exist, so `--drop-each` cannot name them, and models saved with
+the old feature layout refuse to load. `--drop-each` still zeroes any group
+in `bench/regimes.py` `DROP`, or one feature by name, of a current model.
+
 ### The main criterion
 
-`tools/criterion.sh` runs it end to end on the code as it stands: `online
---deployment`, seeds 5-9, both label sources; `leak` and `longmemeval` with
-every reranker those runs saved; `report`. With `FEATURE_VERSION` 4
+`tools/criterion.sh [RESULTS_DIR]` runs it end to end on the code as it
+stands: `online --deployment`, seeds 5-9, both label sources; `leak` and
+`longmemeval` with every reranker those runs saved; `report`. Results and
+logs go to `RESULTS_DIR` (default `<bench dir>/results-criterion`).
+`tools/control.sh` (below) works the same way, into `results-control`. Both
+run `.venv/bin/python3` from the repository root; set `PYTHON` to use another
+interpreter. With `FEATURE_VERSION` 4
 (4,954 held-out question-runs per label source):
 
 | | click(eta=0.5, eps=0.1) | lexical |
@@ -252,9 +281,11 @@ floor until the same recall is lost:
 under which that share of the requests whose reply used something fall. A
 deployment never sees recall, so this is the rule `gate.py` ships.
 
-Run end to end (`tools/criterion.sh` with the gate on, label quantile 2%,
-trained online beside the reranker), it failed its own condition and the
-main criterion's transfer clause:
+Run end to end (`AIMEM_GATE=1 tools/criterion.sh`: the environment variable
+is the only switch, neither the script nor the bench has a flag for it;
+label quantile 2%, the default `AIMEM_GATE_BUDGET`; trained online beside
+the reranker), it failed its own condition and the main criterion's transfer
+clause:
 
 | | click | lexical |
 |---|---|---|

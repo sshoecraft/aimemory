@@ -50,7 +50,7 @@ Requests are checked before anything else: the target must be a path starting
 with one `/`, with no `@`, backslash or `..` segment (the upstream URL is the
 upstream base plus this path, and `@host/x` made it a URL to another host);
 the body must have a plain `Content-Length` (411 for `Transfer-Encoding`, 400
-for a negative or non-numeric length). An idle client connection is closed
+for a negative or non-numeric length, 413 over 64 MiB). An idle client connection is closed
 after 300 s; an upstream silent for `--upstream-timeout` (600 s) fails the
 request. An upstream that dies mid-stream ends the client's chunked body
 cleanly.
@@ -102,12 +102,22 @@ your app generates -- a status page restating what is true now. Stored, each
 page is state that the next page contradicts, and the block fills with stale
 copies of it. The header never reaches the upstream.
 
-A long message (over `max_chunk_chars`, 600) is stored one line per memory,
-and a line identical to one already stored is counted again, not stored again.
-Hard-wrapped prose is not rejoined: a lowercase start cannot tell a wrapped
-line from a list item, and joining glued whole sections into one row that was
-new every turn. So text an app repeats
-every turn is kept once, with the time it was last said.
+**Choosing the query.** Recall searches with the newest user message. A
+message over `query_max_chars` (2000) is searched by its lines this identity
+does not already hold, so a generated page is searched by what changed on it.
+Send `X-AIMemory-Query: <text>` to search with your own cue instead -- the
+chat line being answered, the task being decided. Like every `X-AIMemory-*`
+header, it never reaches the upstream.
+
+A message up to `max_chunk_chars` (600) is stored whole. A longer one is
+stored one line per memory, and a line itself longer than 600 as its
+sentences grouped up to 600 (a sentence or code-fence line longer than that
+is cut at whitespace into pieces of at most 600). A piece under
+`min_chunk_chars` (16) is not stored. A line identical to one already stored
+is counted again, not stored again. Hard-wrapped prose is not rejoined: a
+lowercase start cannot tell a wrapped line from a list item, and joining
+glued whole sections into one row that was new every turn. So text an app
+repeats every turn is kept once, with the time it was last said.
 
 **Episodes.** A chat request's episode is a hash of (identity, system prompt,
 first user message), so the transcript a client resends every turn maps to one
@@ -122,24 +132,36 @@ was down at startup.
 
 ## Memory routes
 
-Under `/i/<identity>/aimemory/`, each a thin call into the library method of
-the same name -- no logic lives in a route:
+Under `/i/<identity>/aimemory/`, each a thin call into the library: `begin`
+and `end` drive a `Conversation`, the rest call the `MemorySystem` method of
+the same name. The one thing a route adds is in `end`, which has the reply
+read for labels against the messages with the block stripped out:
 
 | Route | Body | Does |
 |---|---|---|
-| `POST begin` | `{messages, episode?, system?, placement?}` | builds and attaches the block; returns `messages`, `episode`, `request_id`, `injected` |
-| `POST end` | `{episode, messages, reply?, capture?}` | captures the newest user message; `capture: false` records the reply's tool calls only |
+| `POST begin` | `{messages, episode?, system?, placement?}` | builds and attaches the block; returns `messages`, `system`, `episode`, `request_id`, `block`, `injected`, `memories` |
+| `POST end` | `{episode, messages, request_id?, reply?, system?, finish_reason?, capture?}` | captures the newest user message; with `request_id`, reads `reply` for which injected memories it used |
 | `POST tool` | `{episode, call_id, name, arguments, result, is_error?}` | records a tool result; returns the outcome it caused, if any |
 | `POST outcome` | `{episode` or `request, result, evidence?, data?}` | records `success`/`failure` |
-| `POST context` | `{query, episode?, present?}` | the block, read-only; memories found in `present` (the text you are about to send) are left out |
-| `GET stats` | | the identity's counts, learning state, write queue |
+| `POST context` | `{query, episode?, present?}` | the block and its `request_id`; captures nothing. Memories found in `present` (the text you are about to send) are left out |
+| `GET stats` (or `POST`) | | the identity's counts, learning state, write queue |
 
-A C++ app keeps its llama.cpp call between `begin` and `end`.
+A C++ app keeps its llama.cpp call between `begin` and `end`, and passes
+`begin`'s `request_id` to `end`. The reply is labelled -- read for which
+injected memories it used, then discarded -- only when `request_id` is sent;
+without it the request's memories are never labelled and the reranker learns
+nothing from them. `reply` is an OpenAI-format assistant message (or a whole
+chat-completion response); its text and tool-call arguments are what is read.
+`system` is the system prompt you sent, so words the reply shares with it
+prove nothing; `finish_reason` is the model's stop reason. `capture: false`
+skips storing the user message; the reply is still labelled when
+`request_id` is given. `end` keeps nothing about the reply's tool calls:
+report tool results with `tool`.
 
-`GET /health` reports version, the package path the process is running from
-(a long-lived daemon runs whatever was on disk when it started), counters, the
-write queue and the extractor. When keys are required, a caller without one
-gets only `status` and `version`.
+`GET /health` (also `GET /`) reports version, the package path the process is
+running from (a long-lived daemon runs whatever was on disk when it started),
+counters, the write queue and the extractor. When keys are required, a caller
+without one gets only `status` and `version`.
 
 ## Operational notes
 
@@ -154,4 +176,28 @@ gets only `status` and `version`.
   `AIMEM_WRITE_TIMEOUT` (5 s) is logged and counted in `/health`'s
   `writes.dropped`, never lost silently.
 - **Debugging.** `--verbose` (summary per request), `--trace` (one line per
-  injected memory with cosine, `p_help` and flags), `--dump` (whole payloads).
+  injected memory: its cosine, or `pinned`; id, kind, attribution, key, text,
+  and `explore` when exploration put it in the block), `--dump` (whole
+  payloads).
+
+## Flags
+
+Besides those above (`--upstream`, `--host`, `--open`, `--api-key`,
+`--identity`, `--identity-keys`, `--upstream-timeout`, `--outcome-rules`,
+`--max-connections`, `--verbose`, `--trace`, `--dump`):
+
+| Flag | Default | |
+|---|---|---|
+| `--port` | 8080 | |
+| `--memory-dir` | `~/.aimemory` | where `<identity>.db` files live |
+| `--upstream-key` | `$AIMEM_UPSTREAM_KEY` | credential sent upstream; unset, the client's is relayed when the proxy takes no keys of its own |
+| `--profile` | `hybrid` | `fts`, `vector`, `hybrid`, `keyed`, `agent`, `all`; `vector` and `hybrid` fall back to `fts` without an embedder |
+| `--token-budget` | 1200 | tokens per block |
+| `--max-memories` | 8 | memories per block |
+| `--pinned-budget` | `AIMEM_PINNED_BUDGET` (300) | tokens reserved for pinned rows |
+| `--relevance-floor` | `AIMEM_RELEVANCE_FLOOR` (0.51) | cosine below which nothing is injected |
+| `--no-inject` | | chat routes: recall and attach nothing |
+| `--no-capture` | | chat routes: store no user turns and record no tool results |
+| `--no-embedder` | | no vectors; retrieval is keyword-only |
+| `--no-extractor` | | ignore any extractor daemon; store plain chunks |
+| `--wipe` | | delete `--identity`'s memories, events and learning record before serving |

@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.17.1 — the docs, checked against the code
+
+The README and docs were read against the code, claim by claim, and
+corrected where they had drifted. Where a doc's claim was the intended
+behaviour and the code was wrong, the code was fixed instead.
+
+Fixed:
+
+- The app's feedback now wins over the reply's reading for the same
+  memory everywhere, as documented. Training read both kinds of label
+  in insertion order, so a reply labelled after the app's feedback
+  overrode it. The gate took the maximum of the two, so a reply that
+  read "used" counted even when the app said "unused". Only the
+  interleaving comparison had the documented order.
+- Two extractor tests failed on a Mac or without torch, through no fault
+  in the code they test. The device-choice test now pins the CUDA path,
+  where Apple Silicon took Metal before free memory was read. The
+  held-back-hub test stubs torch, so the transformers check it exercises
+  is reached.
+
+Docs:
+
+- `embedding.md`'s `reply()` example passed the prompt with the block in
+  it as `present`, which removes every memory's distinctive words, so an
+  app that copied it labelled nothing. It now passes the request without
+  the block, and says why.
+- `proxy.md` documents `end`'s `request_id`, `system` and `finish_reason`.
+  The reply is labelled only when `request_id` is sent, so an app
+  following the old table never trained the reranker.
+- Pinned preferences are documented: they go into every block, ahead of
+  and regardless of the relevance floor and the gate. The README and
+  interface said the floor alone decides.
+- The README's "never stores generated text" is made exact. Text an
+  agent writes through MCP `memory_write` is stored, attributed `agent`,
+  and procedures keep the tool calls that ran.
+- `architecture.md` now covers interleaving and the automatic rollback,
+  `observed_at`, key-only matching for keyed writes, retention,
+  long-query search, redaction, `erase`/`revoke`/`wipe`, the read path in
+  the order it runs, every feature, and how the gate's served threshold
+  is set. "Learning never withholds" now names the two places that do:
+  hold-back and the gate.
+- `interface.md` gains an MCP server section, `observe(observed_at=)`,
+  `context(record=False)`, `remember()`'s return value and `turn.system`,
+  and `produce()`'s real signature.
+- `extractor.md`'s device choice now matches the code. MLX is used only as
+  a configured backend, and `device = "gpu"` refuses to start rather than
+  falling back. It also adds the runtime commands, every config key and
+  environment variable, and a correct cache path.
+- `bench.md` says what each command's result rows actually carry, lists
+  `lab`, `gate`, `replies` and `control`, marks the removed `ctx_*`
+  ablation as history, and says the gate runs only with `AIMEM_GATE=1`.
+- Stale code comments corrected: chunking in `config.py`, device choice
+  in `extractor/device.py`, the MCP `memory_history` description, and the
+  memory routes in `proxy/server.py`.
+
 ## 0.17.0 — observed time
 
 Lines written by code can carry the time they were said, not the time they

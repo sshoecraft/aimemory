@@ -66,8 +66,9 @@ class Config:
     # -- capture -----------------------------------------------------------
     # A user message up to max_chunk_chars is stored whole: a sentence cut out
     # of its message loses the context that made it mean anything ("B-tree, on
-    # (user_id, status)."). Longer messages are split at sentence boundaries
-    # into chunks no longer than this.
+    # (user_id, status)."). A longer message is stored one chunk per line; a
+    # line longer than this is cut into its sentences, grouped up to this
+    # length.
     max_chunk_chars: int = field(default_factory=lambda: env_int("AIMEM_MAX_CHUNK_CHARS", 600))
     # Below this many characters a chunk carries nothing retrievable ("ok",
     # "thanks", "try again"). A fact about the text, not a judgement of it.

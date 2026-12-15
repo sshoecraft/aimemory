@@ -6,6 +6,7 @@ import json
 import os
 import threading
 import time
+import types
 
 import pytest
 
@@ -66,7 +67,10 @@ def test_a_key_in_a_readable_file_is_refused(tmp_path):
 
 # -- device ----------------------------------------------------------------------
 
-def test_device_choice_reads_free_memory_not_presence():
+def test_device_choice_reads_free_memory_not_presence(monkeypatch):
+    # The CUDA path: on Apple Silicon a GPU build goes to Metal before free
+    # memory is read at all.
+    monkeypatch.setattr(device, "apple_silicon", lambda: False)
     full = device.choose("gguf", free=[(0, 1500), (1, 1700)], supports_gpu=True,
                          gpu_min_free_mb=6000)
     assert full.device == "cpu" and "1700 MB free" in full.reason
@@ -320,6 +324,10 @@ def test_a_held_back_hub_says_to_train_elsewhere(monkeypatch):
     real_import = builtins.__import__
 
     def refusing(name, *args, **kwargs):
+        if name == "torch":
+            # Imported first: without a stand-in, an environment with no torch
+            # fails there and never reaches transformers' hub check.
+            return types.ModuleType("torch")
         if name == "transformers":
             raise ImportError("huggingface-hub>=2.4.0,<3.0 is required for a normal "
                               "functioning of this module, but found huggingface-hub==1.33.0.")

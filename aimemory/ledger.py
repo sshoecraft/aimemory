@@ -281,10 +281,11 @@ def labelled_requests(db, user_id, limit, sources=("used", "feedback")):
         labels = {}
         for row in db.execute(
                 f"SELECT memory_id, value, weight FROM labels WHERE request_id=? AND user_id=? "
-                f"AND source IN ({marks})",
+                f"AND source IN ({marks}) ORDER BY source = 'feedback'",
                 (head["request_id"], head["user_id"], *sources)).fetchall():
             # Two sources on one memory (the app said so, and the reply showed
-            # it): the app's word wins.
+            # it): the app's word, read last, wins -- whichever was written
+            # first.
             labels[row["memory_id"]] = (row["value"], row["weight"])
         rows = []
         for imp in db.execute(

@@ -114,6 +114,28 @@ def test_a_gate_is_promoted_when_labels_separate_and_never_on_noise(loop):
     assert not report["promoted"], report
 
 
+def test_a_requests_gate_label_takes_the_apps_feedback_over_the_reply(loop):
+    db = loop.store.db
+    now = time.time()
+    # (reply's label, app's feedback) on one memory -> the request's label.
+    cases = [(1.0, 0.0, 0.0), (0.0, 1.0, 1.0), (1.0, None, 1.0), (None, 0.0, 0.0)]
+    for i, (reply, feedback, _) in enumerate(cases):
+        request = f"r{i}"
+        gatelib.record(db, request, "u", {"x": features_with(0.5), "p": None, "blocked": False,
+                                          "explored": False, "propensity": 1.0,
+                                          "gate_id": None}, now + i)
+        for source, value in (("used", reply), ("feedback", feedback)):
+            if value is not None:
+                db.execute("INSERT INTO labels (request_id, user_id, memory_id, source, value, at) "
+                           "VALUES (?,?,?,?,?,?)", (request, "u", 1, source, value, now + i))
+    # Another memory the reply read as unused does not change the request.
+    db.execute("INSERT INTO labels (request_id, user_id, memory_id, source, value, at) "
+               "VALUES (?,?,?,?,?,?)", ("r0", "u", 2, "used", 0.0, now))
+    db.commit()
+    _, y, _ = gatelib.labelled_rows(db, "u")
+    assert list(y) == [want for _, _, want in cases]
+
+
 def test_a_promoted_gate_keeps_unrelated_requests_empty(loop):
     facts = ["The staging database is called heron and runs Postgres 15.",
              "Production deploys happen on Tuesdays after the change review.",

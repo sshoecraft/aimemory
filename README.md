@@ -45,9 +45,13 @@ conv.outcome("success")              # recorded; a success stores the procedure
 
 ## What it refuses to do
 
-- **Store generated text.** Memories are the user's own words, tool results and
-  facts your code writes. The model's replies are read for labels and
-  discarded; they never become memories.
+- **Store generated text.** The model's replies are read for labels and
+  discarded; they never become memories. Memories are the user's own words
+  and what your code writes; a tool result becomes one only when your code
+  writes it. Two exceptions, both marked in the block as not the user's: text
+  an agent writes deliberately through the MCP server's `memory_write` tool
+  (attributed `agent`), and procedures (attributed `observed`), which keep the
+  tool calls that ran in an episode whose success code verified.
 - **Interpret on the write path.** Stored text is a slice of what the user
   typed. Small models produce junk at that step, and nothing can check a large
   model's paraphrase.
@@ -56,8 +60,9 @@ conv.outcome("success")              # recorded; a success stores the procedure
 - **Drop memories by learning.** The reranker only reorders what retrieval
   found; with no model that has passed its check, the order is similarity
   order. It cannot keep an unrelated question's block empty: more than half
-  of off-topic questions still get memories, which the fixed relevance floor
-  decides.
+  of off-topic questions still get memories. Which relevance memories go in
+  is the fixed relevance floor's decision; preferences (`kind="preference"`)
+  are pinned and go in every block whatever the floor says.
 - **Put a generative model on the read path.** Retrieval plus the reranker is
   a few SQLite queries and one small dot product per candidate.
 
@@ -123,7 +128,8 @@ model, fine-tune, GGUF/MLX conversion) ships in the same command. See
 
 ```bash
 pip install -e '.[test]'
-python3 -m pytest                       # no GPU, no model server
+python3 -m pytest                       # no GPU, no model server; the first run
+                                        # downloads the embedding model
 python3 tools/harness.py                # retrieval scenarios
 python3 tools/harness.py --measure      # the cosines the relevance floor must separate
 ```
@@ -135,9 +141,9 @@ pointed at a model (see their docstrings).
 
 Pre-release. No fine-tuned extractor model is published yet; the training
 pipeline has been run end to end on a small corpus to prove the mechanics. The
-MLX backend has not yet been run on Apple Silicon. The learning loop has not
-run on real traffic: its gains are measured with simulated labels on LoCoMo,
-and its label detector checked against one real model. See
+MLX backend has not yet been run on Apple Silicon. The learning loop's gains
+are measured only with simulated labels on LoCoMo, and its label detector
+checked against one real model; nothing has measured it on real traffic. See
 [CHANGELOG.md](CHANGELOG.md).
 
 ## License

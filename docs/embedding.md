@@ -31,6 +31,12 @@ Never write:
   the task queue, the goal list. A stored copy is either identical to the
   prompt or stale.
 
+**A preference is shown every time.** Every live `kind="preference"` row is
+pinned: it goes in every block, in its own reservation (`pinned_budget`, 300
+tokens), before and regardless of the cue, the relevance floor and the gate,
+unless `present` already holds it. The reply reader never labels one. Use
+the kind only for what should be in front of the model on every request.
+
 **Keys are how a changing fact stays true.** A `remember` with a `key` that is
 already live replaces the old row (kept for audit, never shown). Without a key,
 "ticket 112 is open" and "ticket 112 is closed" are both live and both
@@ -45,17 +51,21 @@ carries when it was said; the block shows it to the minute.
 stamped when `remember` runs. A backfill of old chat, or a line whose packet
 has its own time, passes `observed_at=` (epoch seconds) so the row carries the
 time it was actually said. Order of arrival does not matter: restating a line
-never moves its time backwards, and a keyed value observed before the current
-one goes in as history rather than replacing it, so a backfill can run after
-live traffic has already written newer values.
+never moves its time backwards, and a keyed value observed before the live
+row's last-seen time goes in as history rather than replacing it, so a
+backfill can run after live traffic has already written newer values.
 
 **Restating is free.** Writing a line identical to a live row (case and spacing
 ignored) does not add a row; it bumps the row's `seen_count` and `last_seen_at`.
+A keyed write is compared only with the live row under its own key: the same
+words unkeyed or under another key make a new row.
 
 `remember` writes inline (one insert and one embedding, tens of milliseconds
-on CPU). `attribution` must be one of `user`, `observed`, `tool`, `agent`,
-`external`; every non-`user` row is marked as such in the block, so nothing an
-agent inferred or a tool reported reads as something the owner said.
+on CPU) and returns a `Written` with the row's `id`. Text holding a credential
+raises `ValueError`. `attribution` must be one of `user`, `observed`, `tool`,
+`agent`, `external`; every non-`user` row is marked as such in the block, so
+nothing an agent inferred or a tool reported reads as something the owner
+said.
 
 ## What to search with
 
@@ -71,8 +81,9 @@ block = memory.context("Owner said: do you remember me?",
   roughly the first 512 tokens of its input, so a long page is searched by its
   preamble, and on a live run every block came back as the page's own
   instruction lines.
-- **`present`** is the prompt you are about to send. Any memory whose text is in
-  it is left out, so the block never repeats what the model is reading.
+- **`present`** is the prompt you are about to send, before the block goes in.
+  Any memory whose text is in it is left out, so the block never repeats what
+  the model is reading.
 - **`episode`**, when you report outcomes, ties the request to the episode the
   outcome will describe.
 
@@ -85,16 +96,19 @@ cue full of boilerplate does not.
 
 `context` returns memories for unrelated requests too, whenever a candidate
 clears the cosine floor (0.51): on LoCoMo more than half of off-topic
-questions got some. Nothing learned removes them. If your app knows a
-request needs no memory, do not call `context` for it.
+questions got some. Nothing learned removes them. Pinned preferences go in
+whatever the request. If your app knows a request needs no memory, do not
+call `context` for it.
 
 Every recorded request gets `block.request_id`; that is what the reply is
 labelled against (next section).
 
 `context` returns `None` when nothing qualifies, so `if block:` is the whole
-test. `block.text` is ready to place: a heading and one line per memory, each
-stamped `[YYYY-MM-DD HH:MM]`, oldest first, so of two lines that disagree the
-later one reads last.
+test; with a live preference that `present` does not hold, something always
+qualifies. `block.text` is ready to place: a heading and one line per memory,
+each stamped `[YYYY-MM-DD HH:MM]` with when it was last said, oldest first, so
+of two lines that disagree the later one reads last. `block.memories` holds
+the memories themselves, with their `id`s.
 
 Put it in a section of your own prompt (a "WHAT YOU REMEMBER" section, say),
 not in the system prompt: changing the system prompt every turn invalidates the
@@ -105,20 +119,25 @@ model's cached prefix.
 What aimemory learns from is which injected memories the model's answer
 actually used. An app that writes its own prompts calls `reply` after its
 model call, with the reply's text (and the decoded arguments of any tool
-calls it made) and the prompt it sent:
+calls it made) and its prompt as it was before the block went in:
 
 ```python
+block = memory.context(cue, present=page_text, episode=f"goal:{goal_id}")
+prompt = page_text + ("\n\nWHAT YOU REMEMBER\n" + block.text if block else "")
 answer = my_model(prompt)
 if block:
-    memory.reply(block.request_id, answer.text, present=prompt,
+    memory.reply(block.request_id, answer.text, present=page_text,
                  tool_args=[call.arguments for call in answer.tool_calls])
 ```
 
 The reply is read on the write queue, by code, for each memory's distinctive
-words, and discarded; only the labels are stored. Words the prompt already
-held prove nothing and are ignored. When the app itself knows what was used
--- it acted on a ticket id it was shown, the user confirmed a fact -- it says
-so by memory id, and its word wins over the reply's:
+words, and discarded; only the labels are stored. Words `present` already
+held prove nothing and are ignored -- which is why it must be the prompt
+without the block: passed the prompt with the block in it, every memory's
+words are already there, and nothing is labelled. When the app itself knows
+what was used -- it acted on a ticket id it was shown, the user confirmed a
+fact -- it says so by memory id (from `block.memories`), and its word wins
+over the reply's. Ids that were not in that request's block are ignored:
 
 ```python
 memory.feedback(block.request_id, used=[ticket_memory_id], unused=[...])
@@ -148,8 +167,12 @@ that passed -- report it against the episode:
 memory.outcome(f"goal:{goal_id}", "success")      # or "failure"
 ```
 
-It is recorded with the requests of its episode, and a success stores the
-episode's tool sequence as a procedure the next similar request can recall.
+It is recorded with the requests of its episode. A success stores the
+episode's tool sequence as a procedure the next similar request can recall,
+but only when the episode has recorded tool results (`record_tool`) and a
+captured user turn (`ingest` with the episode); an app that only calls
+`remember` and `context` gets no procedures.
+
 Outcomes are not labels: an outcome is about a whole episode, and crediting
 every memory shown during it teaches how hard the task was, not which memory
 helped.

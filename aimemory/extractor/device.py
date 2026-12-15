@@ -1,8 +1,16 @@
 """Choosing where the extractor's model runs: MLX, a GPU, or the CPU.
 
-    1. Apple Silicon with MLX installed      -> mlx
-    2. a CUDA GPU with enough memory FREE    -> that GPU (llama.cpp offload)
-    3. otherwise                             -> cpu
+    backend = "mlx"                          -> mlx (Apple Silicon only)
+    backend = "gguf":
+      device = "cpu"                         -> cpu
+      llama.cpp built without GPU support    -> cpu
+      Apple Silicon                          -> metal, every layer offloaded
+      a CUDA GPU with enough memory FREE     -> that GPU (llama.cpp offload)
+      otherwise                              -> cpu
+    any other backend                        -> no local model
+
+MLX is never chosen on its own: it is a backend, picked in the config.
+`device = "gpu"` refuses to start where "auto" would fall back to the CPU.
 
 "GPU found" is not "GPU available". A box serving another model can have every
 card nearly full; taking memory from that server, or failing with out-of-memory

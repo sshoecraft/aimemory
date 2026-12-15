@@ -100,7 +100,8 @@ TOOLS = [
         "name": "memory_history",
         "description": (
             "Show a memory's supersession chain and the events that support or "
-            "contradict it. Nothing is ever deleted, so history stays queryable."
+            "contradict it. Superseded values are kept, so history stays queryable "
+            "unless a memory was explicitly erased."
         ),
         "inputSchema": {
             "type": "object",

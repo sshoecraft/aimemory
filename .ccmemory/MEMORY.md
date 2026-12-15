@@ -1,3 +1,6 @@
+## feedback
+- [feedback-never-glob-the-src-nfs-share](feedback-never-glob-the-src-nfs-share.md) — /src is an NFS share from the NAS (192.168.0.90) holding every project; never glob or scan /src/* to find installs or anything else — ask
+
 ## project
 - [trap-criterion-passes-without-learning-from-use](trap-criterion-passes-without-learning-from-use.md) — aimemory reranker: the +7/+9 LoCoMo criterion gain is a generic learned ranking; learning from a conversation's own traffic adds nothing and usage-hi…
 - [trap-locomo-neighbour-features-dont-transfer](trap-locomo-neighbour-features-dont-transfer.md) — aimemory reranker: features from a memory's time-neighbours learned on LoCoMo (both speakers stored) hurt LongMemEval/user-only capture; check cold t…
