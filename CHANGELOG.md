@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.17.2 — reading an agent's tool calls
+
+The reply detector was checked by hand against an agent's live traffic, a
+trading agent whose replies are mostly tool calls. On 27 requests matched
+to their transcripts, all 28 "used" labels came from the strong
+tool-argument match, and none was a real use. 22 matched a string the
+request already held: the ticker the agent was acting on, the order text it
+repeats on every call, quantities. The other 6 matched generic strings
+("1 min", "2000", "0.06"). Every memory holding such a string counted as
+used, so a reranker trained on those labels learns which memories contain
+what the agent is about to type, not which ones it used. LoCoMo has almost
+no tool calls, so the detector bench never exercised this path.
+
+Fixed:
+
+- A tool-argument string is a strong match only when it is at least 8
+  characters (was 4), the request did not already show it (the echo rule
+  that already applied to words), and it holds one of the memory's
+  distinctive tokens. Re-run on the same traffic, all 28 false labels
+  become unused and no other label changes.
+- Tests: a ticker and order text the request already showed, and short
+  generic arguments, are no match. The existing quoted-bucket case still
+  is one.
+
+Labels stored before this release are unchanged. A deployment whose
+replies carry tool calls should roll its reranker back
+(`rollback_model()`), and drop its reply labels (source `used`) written
+before upgrading if it does not want the next retrain to learn from them
+again.
+
 ## 0.17.1 — the docs, checked against the code
 
 The README and docs were read against the code, claim by claim, and

@@ -21,7 +21,7 @@ Two services ship alongside the library and are not imported here:
   aimemory-extractor   the optional extractor daemon, one per system
 """
 
-__version__ = "0.17.1"
+__version__ = "0.17.2"
 
 from . import embed, producers, rankers
 from .api import MemorySystem, Written, open_memory

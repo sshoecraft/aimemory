@@ -17,7 +17,9 @@ How a memory counts as used:
     messages, earlier replies, tool results; the injected block excluded): a
     token the model could have copied from the transcript proves nothing;
   - a token several memories share is credited to each in proportion (1/k);
-  - a tool argument that is literally a piece of the memory is a strong match.
+  - a tool argument that is literally a piece of the memory is a strong match,
+    when it is at least STRONG_LEAF_CHARS long, the request did not already
+    show it, and it carries one of the memory's distinctive tokens.
 
 Where the signal cannot speak, the detector abstains (None) rather than
 guessing 0: preferences (style is not lexically visible), memories with too
@@ -50,9 +52,13 @@ DUMP_MIN = 4
 DUMP_FRACTION = 0.75
 #: A reply longer than this is treated as a restatement, not an answer.
 MAX_REPLY_CHARS = 40000
-#: A tool-argument string this long that occurs verbatim in a memory is a
-#: strong match on its own.
-STRONG_LEAF_CHARS = 4
+#: A tool-argument string at least this long that occurs verbatim in a
+#: memory is a strong match on its own -- when the request did not already
+#: show it and it carries one of the memory's distinctive words. At 4, on an
+#: agent's live traffic, every "used" label came from this rule and none was
+#: a real use: the ticker it was acting on ("LAES"), order text it repeats
+#: on every call ("spread <= 0.02"), quantities ("1500"), "1 min".
+STRONG_LEAF_CHARS = 8
 
 
 class Label:
@@ -105,8 +111,14 @@ def detect(memories, reply_text, present_text, termstats, tool_args=None,
     reply = terms.content(reply_text)
     for leaf in leaf_values:
         reply |= terms.content(leaf)
-    leaf_keys = [" ".join(leaf.split()).casefold() for leaf in leaf_values
-                 if len(leaf.strip()) >= STRONG_LEAF_CHARS]
+    # A string the request already held proves nothing, here as for words:
+    # the model could have copied it from the request.
+    present_key = " ".join((present_text or "").split()).casefold()
+    leaf_keys = []
+    for leaf in leaf_values:
+        key = " ".join(leaf.split()).casefold()
+        if len(key) >= STRONG_LEAF_CHARS and key not in present_key:
+            leaf_keys.append((key, terms.content(leaf)))
 
     candidates = {}
     for memory in memories:
@@ -134,7 +146,7 @@ def detect(memories, reply_text, present_text, termstats, tool_args=None,
         credit = sum(1.0 / sharers[t] for t in matched)
         coverage = len(matched) / len(distinctive)
         text_key = " ".join((memory.text or "").split()).casefold()
-        strong = any(key in text_key for key in leaf_keys)
+        strong = any(key in text_key and leaf_terms & distinctive for key, leaf_terms in leaf_keys)
         used = strong or credit >= min_credit or (matched and coverage >= min_coverage)
         out.append(Label(memory.id, 1 if used else 0, n_matched=len(matched),
                          coverage=coverage, reason="strong" if strong else ""))

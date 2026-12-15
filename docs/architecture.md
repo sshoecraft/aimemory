@@ -213,8 +213,15 @@ it is rare in this identity's store (an IDF at least 0.35 of the largest
 possible); in a store under 30 memories, where frequencies mean nothing,
 when it is long, holds a digit or is capitalized mid-sentence. A token
 several memories share credits each 1/k; a memory is used when its credit
-reaches 1.5 or its matches cover a quarter of its distinctive tokens, and a
-tool argument that is literally a piece of it is a strong match on its own.
+reaches 1.5 or its matches cover a quarter of its distinctive tokens. A
+tool argument that is literally a piece of it is a strong match on its own,
+under the same echo rule: at least 8 characters, not already in the request,
+and holding one of the memory's distinctive tokens. Without those three
+conditions, on an agent's live traffic every "used" label came from this rule
+and none was a real use. The agent passed back the ticker it was acting on,
+the order text it repeats on every call, and quantities, and every memory
+that held them counted as used. LoCoMo has almost no tool calls, so the
+bench below never exercised this path.
 Where the reply cannot speak -- a preference, a memory with fewer than 3
 distinctive tokens left, an empty or truncated reply, one over 40,000
 characters -- the detector abstains rather than guess unused. A reply

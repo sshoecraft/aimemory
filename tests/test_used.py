@@ -87,6 +87,31 @@ def test_a_tool_argument_quoting_the_memory_is_a_strong_match():
     assert by_id[2].value == 0
 
 
+def test_a_tool_argument_the_request_already_showed_is_no_match():
+    # An agent acting on the stock it was just shown passes the ticker and its
+    # usual order text again; a memory that also holds them was not used.
+    a = Row(1, "Closed a long of 360 LAES: opened at 4.38, closed at 3.97, realized "
+               "-151.23 USD net of commissions.", kind="event")
+    b = Row(2, "Task 141 expired without acting: BUY 150 YEXT LMT limit 9.33 when bid >= 9.31 "
+               "and spread <= 0.02 until 12:32.", kind="event")
+    stats = store_stats(a.text, b.text)
+    request = "quote LAES: last 4.13, bid 4.12. Your template: spread <= 0.02, flatten_at 15:50 ET"
+    labels = used.detect([a, b], "", request, stats,
+                         tool_args=[{"contract": {"symbol": "LAES"}, "stop_loss": 4.03,
+                                     "when": ["spread <= 0.02"], "quantity": 1500}])
+    assert labels_by_id(labels) == {1: 0, 2: 0}
+    assert all(label.reason != "strong" for label in labels)
+
+
+def test_a_short_or_generic_tool_argument_is_no_match():
+    a = Row(1, "Closed a long of 100 SPWR held 1 min; realized -18.01 USD on 2000 shares "
+               "of volume.", kind="event")
+    stats = store_stats(a.text)
+    labels = used.detect([a], "", "scan for movers", stats,
+                         tool_args=[{"bar_size": "1 min", "rows": 2000, "spread": "0.06"}])
+    assert labels[0].reason != "strong"
+
+
 def test_a_word_two_memories_share_is_split_between_them():
     a = Row(1, "The orion cluster runs the billing jobs nightly at 02:00.")
     b = Row(2, "The orion cluster hosts the search index replicas.")
